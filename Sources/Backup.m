@@ -78,6 +78,13 @@ static BOOL snapshotSQLite(NSURL *src, NSURL *dst) {
             while (rc == SQLITE_BUSY || rc == SQLITE_LOCKED);
             ok = sqlite3_backup_finish(b) == SQLITE_OK && rc == SQLITE_DONE;
         }
+        // sqlite3_backup copies the source's page 1 verbatim, including its
+        // journal-mode flag. If the live app runs in WAL mode, the standalone
+        // snapshot ends up header-marked WAL with no -wal/-shm beside it; iOS's
+        // sqlite then refuses to open it read-only (unlike desktop sqlite),
+        // which later made quick_check falsely report the file as corrupt.
+        // Force it back to a plain, self-contained file before closing.
+        if (ok) sqlite3_exec(out, "PRAGMA journal_mode=DELETE", NULL, NULL, NULL);
     }
     if (in) sqlite3_close(in);
     if (out) sqlite3_close(out);
