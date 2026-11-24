@@ -19,10 +19,28 @@ ipa: $(OUT)
 	@test -n "$(IPA)" || (echo "usage: make ipa IPA=<decrypted.ipa>"; exit 1)
 	python3 scripts/inject.py "$(IPA)" $(OUT) build/Viber-Unslop.ipa
 
+# Device re-sign + install, always with the same signing identity so the
+# keychain-access-group never drifts between builds (a drift signs you out of
+# Viber, since the login token becomes unreachable under the new group).
+# Set these once in your shell profile, not in the repo:
+#   export PROFILE=/path/to/profile.mobileprovision
+#   export IDENTITY="Apple Development: Your Name (TEAMID)"
+#   export DEVICE=<udid>
+GROUP_TAG ?= unslop.vbr1
+
+install: ipa
+	@test -n "$(PROFILE)" || (echo "usage: PROFILE=<.mobileprovision> IDENTITY=<signing identity> DEVICE=<udid> make install"; exit 1)
+	@test -n "$(IDENTITY)" || (echo "usage: PROFILE=<.mobileprovision> IDENTITY=<signing identity> DEVICE=<udid> make install"; exit 1)
+	@test -n "$(DEVICE)" || (echo "usage: PROFILE=<.mobileprovision> IDENTITY=<signing identity> DEVICE=<udid> make install"; exit 1)
+	GROUP_TAG=$(GROUP_TAG) scripts/resign.sh build/Viber-Unslop.ipa build/Viber-signed.ipa "$(PROFILE)" "$(IDENTITY)" dev.unslop.viber
+	rm -rf build/app && mkdir -p build/app
+	unzip -q build/Viber-signed.ipa -d build/app
+	xcrun devicectl device install app --device "$(DEVICE)" build/app/Payload/Viber.app
+
 clean:
 	rm -rf build
 
-.PHONY: all ipa clean
+.PHONY: all ipa install clean
 
 # Open the settings screen in the iOS Simulator (needs a booted simulator).
 preview:
