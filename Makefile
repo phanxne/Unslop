@@ -61,7 +61,7 @@ test-backup:
 	@mkdir -p build/BackupTest.app
 	xcrun -sdk iphonesimulator clang -arch arm64 -fobjc-arc -mios-simulator-version-min=16.4 \
 	  -isysroot $(shell xcrun --sdk iphonesimulator --show-sdk-path) -ISources \
-	  -framework UIKit -framework Foundation -framework CoreGraphics -framework UniformTypeIdentifiers \
+	  -framework UIKit -framework Foundation -framework CoreGraphics -framework UniformTypeIdentifiers -lsqlite3 \
 	  -o build/BackupTest.app/BackupTest Tools/BackupTest/main.m Sources/*.m
 	@printf '%s' '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>BackupTest</string><key>CFBundleIdentifier</key><string>dev.unslop.backuptest</string><key>CFBundlePackageType</key><string>APPL</string><key>UILaunchScreen</key><dict/></dict></plist>' > build/BackupTest.app/Info.plist
 	codesign -s - --force build/BackupTest.app
