@@ -24,7 +24,9 @@ Tested target: Viber 29.6.0 (iOS 16.4+). Other versions may work, but class name
 
 ## Settings
 
-Long-press the tab bar for one second to open Unslop settings. Every feature has a switch; changes apply after you relaunch Viber (the screen has a Quit button).
+Tap the gear button above the tab bar to open Unslop settings. Every feature has a switch; changes apply after you relaunch Viber (the screen has a Quit button).
+
+[FEATURES.md](FEATURES.md) lists every feature, built and planned, with how well each one works.
 
 <p>
   <img src="docs/settings-light.png" width="300" alt="Settings, light">
