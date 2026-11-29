@@ -10,8 +10,10 @@ void UPrefsRegister(void) {
                           @"tab.chatgpt", @"tab.dating", @"tab.pay",
                           @"theme.native", @"theme.chat", @"theme.tint"])
         d[K(k)] = @YES;
-    d[K(@"companion")] = @NO;
     [NSUserDefaults.standardUserDefaults registerDefaults:d];
+    // Companion mode is launch-argument only now (see Companion.m); drop any
+    // value an older build stored, which would otherwise be stuck on.
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:K(@"companion")];
 }
 
 BOOL UPref(NSString *key) { return [NSUserDefaults.standardUserDefaults boolForKey:K(key)]; }

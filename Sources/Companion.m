@@ -4,8 +4,15 @@
 #import "Unslop.h"
 #import <objc/runtime.h>
 
+// Only ever enabled for a single run, via the launch argument
+// `-unslop.companion YES` (NSArgumentDomain). It is never read from stored
+// preferences: a persisted value has no switch in Settings to turn it off, and
+// once left on it traps the iPhone in Viber's iPad split layout (a chat with no
+// back button or tab bar).
+static BOOL companionOn(void);
+
 void UInstallCompanionMode(void) {
-    if (!UPref(@"companion")) return;
+    if (!companionOn()) return;
     UReplace(UIDevice.class, @selector(userInterfaceIdiom), NO, ^UIUserInterfaceIdiom(UIDevice *d) {
         return UIUserInterfaceIdiomPad;
     });
@@ -28,7 +35,10 @@ typedef struct { const void *replacement; const void *replacee; } UInterpose;
 
 static BOOL companionOn(void) {
     static int on = -1;
-    if (on < 0) on = [NSUserDefaults.standardUserDefaults boolForKey:@"unslop.companion"] ? 1 : 0;
+    if (on < 0) {
+        NSDictionary *args = [NSUserDefaults.standardUserDefaults volatileDomainForName:NSArgumentDomain];
+        on = [args[@"unslop.companion"] boolValue] ? 1 : 0;
+    }
     return on == 1;
 }
 
