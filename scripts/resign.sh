@@ -80,6 +80,13 @@ PY
   <key>keychain-access-groups</key><array><string>$TEAM.group.$GROUP_TAG.keychain</string></array>"
 fi
 
+# Push (APNs) needs an aps-environment entitlement, which only an explicit
+# App ID profile can grant (not a wildcard one). Viber refuses to activate a
+# device it cannot deliver pushes to, so set APS_ENV=development (or production)
+# and sign with a push-enabled profile for this bundle id to include it.
+APS_ENT=""
+[ -n "${APS_ENV:-}" ] && APS_ENT="<key>aps-environment</key><string>$APS_ENV</string>"
+
 cat > "$WORK/ent.plist" <<ENT
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -87,6 +94,7 @@ cat > "$WORK/ent.plist" <<ENT
   <key>application-identifier</key><string>$TEAM.$BUNDLE_ID</string>
   <key>com.apple.developer.team-identifier</key><string>$TEAM</string>
   <key>get-task-allow</key><true/>
+  $APS_ENT
   $GROUP_ENT
 </dict></plist>
 ENT
