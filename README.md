@@ -18,7 +18,7 @@ Unslop is a small runtime tweak (a plain dylib, no Substrate or jailbreak needed
 | Native chat | Flat, borderless bubbles in system blue / neutral gray (Viber purple and gradients removed), rounded capsule input field |
 | Settings | Native settings screen to toggle every feature |
 
-Not included on purpose: hiding *your* typing or seen status. Viber ships that as a Viber Plus feature, and Unslop does not bypass paid features.
+Unslop controls what your own Viber client sends and shows, including privacy options Viber sells in Viber Plus (planned, see [FEATURES.md](FEATURES.md)). It does not fake a paid subscription or unlock paid content that Viber delivers from its servers, such as sticker packs, Viber Out or eSIM.
 
 Tested target: Viber 29.6.0 (iOS 16.4+). Other versions may work, but class names can change.
 

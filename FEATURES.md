@@ -84,7 +84,9 @@ Turn a tab off to remove it from the tab bar.
 | Confirm video calls | Confirmations | Ask before starting a video call. |
 | Confirm sending messages | Confirmations | Ask before a message is sent. |
 | Confirm reactions | Confirmations | Ask before a reaction is sent. |
-| Don't send typing | Privacy | Others do not see you typing. Open question: the README says Unslop does not bypass Viber Plus features. Check whether Viber sells this before building. |
-| Hide online status | Privacy | Others do not see you online or your last seen. Same open question; if Viber's own free privacy setting covers it, use that. |
+| Don't send typing | Privacy | Others do not see you typing. Client-side: stop sending the typing event. |
+| Hide online status | Privacy | Others do not see you online or your last seen. |
+| Don't send seen | Privacy | Read messages without sending seen receipts. |
+| Viber Plus privacy features | Privacy | Find every Plus feature that is client-side only and add each one here by name. Paid server content (sticker packs, Viber Out, eSIM, subscription status) stays out of scope. |
 | Export settings… | Settings | Save Unslop settings to a file. |
 | Import settings… | Settings | Load Unslop settings from a file. |
