@@ -34,7 +34,7 @@ Last updated: 2026-11-30
 
 | Name | Status | Notes |
 |---|---|---|
-| Edit tab bar… | Planned | Row is in settings, opens an empty screen for now. Reorder, remove and add tabs (any Viber screen, e.g. Contacts, My Notes, Viber settings, Communities), pick the start tab, hide tab labels, rename and re-icon tabs. Replaces the old per-tab switches (Explore, Stories, Marketplace, ChatGPT, Dating, Viber Pay), which are no longer in settings; their stored values still apply until the editor lands. |
+| Edit tab bar… | Untested | Simulator only (fake tab bar): reorder, remove, add, rename, re-icon (SF Symbols picker), start tab, hide tab labels, reset; applies when leaving the editor. Chats and More cannot be removed; up to 5 tabs. Viber's own tabs can be re-added; extra tabs: Contacts (Viber's contacts list in its own tab), Viber Settings and My Notes (shortcut tabs that open the screen where Viber shows it). ChatGPT and Dating stay out while Hide ChatGPT / Hide Viber Dating is on. The old per-tab switches seed the first layout. Not yet tried inside Viber. |
 
 ## Confirmations
 
@@ -73,8 +73,8 @@ Last updated: 2026-11-30
 
 | Name | Status | Notes |
 |---|---|---|
-| Export settings… | Planned | Row is in settings, no effect yet. Save Unslop settings, including the tab bar layout, to a file. |
-| Import settings… | Planned | Row is in settings, no effect yet. Load Unslop settings from a file. |
+| Export settings… | Untested | Simulator only: saves every Unslop switch and the tab bar layout to `Unslop Settings.json` and opens the share sheet. Leaves out companion mode, touch lock and backup state. |
+| Import settings… | Untested | Simulator only: picks a JSON file, checks format, version, known keys and types, asks "Import settings?" with a count, writes them and offers to quit Viber. Unknown or excluded keys are skipped. |
 
 ## Other buttons
 
