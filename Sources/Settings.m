@@ -36,7 +36,8 @@ static NSDictionary *tog(NSString *t, NSString *d, NSString *k) { return @{@"tit
                 tog(@"Hide Viber Out", @"More row and call upsells", @"hide.out"),
                 tog(@"Hide Viber Plus", @"More row and premium upsells", @"hide.plus"),
                 tog(@"Hide Viber eSIM", @"More row", @"hide.esim"),
-                tog(@"Hide Business Account", @"More row", @"hide.business")]),
+                tog(@"Hide Business Account", @"More row", @"hide.business"),
+                tog(@"Skip profile prompt", @"Don't ask for profile details at launch", @"skipprofile")]),
             sec(@"Tabs", nil, @[
                 @{@"title": @"Edit tab bar…", @"action": @"edittabs"}]),
             sec(@"Confirmations", @"Ask before the action happens.", @[

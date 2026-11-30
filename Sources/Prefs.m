@@ -10,7 +10,7 @@ void UPrefsRegister(void) {
                           @"tab.chatgpt", @"tab.dating", @"tab.pay",
                           @"theme.native", @"theme.chat", @"theme.tint",
                           @"hide.chatgpt", @"hide.dating", @"hide.out", @"hide.plus",
-                          @"hide.esim", @"hide.business", @"confirm.send"])
+                          @"hide.esim", @"hide.business", @"skipprofile", @"confirm.send"])
         d[K(k)] = @YES;
     for (NSString *k in @[@"confirm.call", @"confirm.video", @"confirm.react",
                           @"priv.typing", @"priv.online", @"priv.seen"])

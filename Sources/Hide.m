@@ -1,7 +1,500 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Clean up hides (Hide ChatGPT, Hide Viber Dating, Hide Viber Out, Hide Viber Plus, Hide Viber eSIM, Hide Business Account).
+// Clean up hides: Hide ChatGPT, Hide Viber Dating, Hide Viber Out, Hide Viber Plus,
+// Hide Viber eSIM, Hide Business Account and Skip profile prompt. Also removes the
+// sponsored row on the More screen (Remove ads).
+//
+// Wherever Viber asks an Objective-C visible object whether a feature is available,
+// that answer is turned off, so the screen is built without it. Rows that only exist
+// as table cells (More screen, Chats, Calls) are collapsed to zero height, so no gap
+// is left behind.
 #import "Unslop.h"
 #import <objc/runtime.h>
+#import <objc/message.h>
+
+#pragma mark - Runtime helpers
+
+// "Module.Class" -> the Objective-C runtime name of a Swift class ("_TtC6Module5Class").
+// Plain Objective-C class names pass through unchanged.
+static Class Cls(NSString *name) {
+    Class c = nil;
+    NSArray<NSString *> *p = [name componentsSeparatedByString:@"."];
+    if (p.count == 2)
+        c = NSClassFromString([NSString stringWithFormat:@"_TtC%lu%@%lu%@",
+                               (unsigned long)p[0].length, p[0], (unsigned long)p[1].length, p[1]]);
+    else
+        c = NSClassFromString(name);
+    if (!c) ULOG(@"missing class %@", name);
+    return c;
+}
+
+// Original implementation of an instance method, or NULL (UReplace logs the miss).
+static IMP Orig(Class c, SEL s) {
+    Method m = c ? class_getInstanceMethod(c, s) : NULL;
+    return m ? method_getImplementation(m) : NULL;
+}
+
+// Boolean getters forced to a fixed answer. Returns how many were hooked.
+static int Force(Class c, NSArray<NSString *> *sels, BOOL value) {
+    int n = 0;
+    for (NSString *s in sels)
+        if (UReplace(c, NSSelectorFromString(s), NO, ^BOOL(id me) { return value; })) n++;
+    return n;
+}
+
+// -observeX:(void (^)(BOOL))handler: the handler always receives NO.
+static int ObserveNo(Class c, NSString *name) {
+    SEL s = NSSelectorFromString(name);
+    id (*orig)(id, SEL, id) = (void *)Orig(c, s);
+    if (!UReplace(c, s, NO, ^id(id me, void (^h)(BOOL)) {
+        return orig(me, s, h ? ^(BOOL v) { h(NO); } : nil);
+    })) return 0;
+    return 1;
+}
+
+// -observeX...WithNotifyOnObserve:(BOOL)notify handler:(void (^)(BOOL))handler.
+static int ObserveNoNotify(Class c, NSString *name) {
+    SEL s = NSSelectorFromString(name);
+    id (*orig)(id, SEL, BOOL, id) = (void *)Orig(c, s);
+    if (!UReplace(c, s, NO, ^id(id me, BOOL notify, void (^h)(BOOL)) {
+        return orig(me, s, notify, h ? ^(BOOL v) { h(NO); } : nil);
+    })) return 0;
+    return 1;
+}
+
+// Start-screen managers (ViberCore.StartScreenPresentationManager): the launch
+// sequence asks -shouldShowScreen: and skips the screen when told NO.
+static int NeverShow(Class c) {
+    return UReplace(c, NSSelectorFromString(@"shouldShowScreen:"), NO, ^(id me, void (^done)(BOOL)) {
+        if (done) done(NO);
+    }) ? 1 : 0;
+}
+
+#pragma mark - Hidden view classes
+
+static const void *kDismissKey = &kDismissKey;
+
+// Banner cards with a close button: press it once, so Viber removes the card the
+// same way it does when the user closes it (and remembers that it was closed).
+static void dismissCard(UIView *v) {
+    if (objc_getAssociatedObject(v, kDismissKey)) return;
+    Ivar iv = class_getInstanceVariable(object_getClass(v), "$__lazy_storage_$_closeButton");
+    if (!iv) return;
+    id b = object_getIvar(v, iv);
+    if (![b isKindOfClass:UIControl.class]) return;
+    objc_setAssociatedObject(v, kDismissKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [(UIControl *)b sendActionsForControlEvents:UIControlEventTouchUpInside];
+    });
+}
+
+// Keeps every instance of a view class hidden and sizeless. With dismiss, also
+// closes the card through its own close button once it is on screen.
+int UHideViews(NSString *name, BOOL dismiss);
+int UHideViews(NSString *name, BOOL dismiss) {
+    Class c = Cls(name);
+    if (!c) return 0;
+    SEL sh = @selector(setHidden:), dw = @selector(didMoveToWindow);
+    void (*origHidden)(id, SEL, BOOL) = (void *)Orig(c, sh);
+    void (*origWindow)(id, SEL) = (void *)Orig(c, dw);
+    UReplace(c, sh, NO, ^(UIView *v, BOOL h) { origHidden(v, sh, YES); });
+    UReplace(c, dw, NO, ^(UIView *v) {
+        origWindow(v, dw);
+        v.hidden = YES;
+        if (!v.window) return;
+        [v.superview setNeedsLayout];
+        if (dismiss) dismissCard(v);
+    });
+    UReplace(c, @selector(intrinsicContentSize), NO, ^CGSize(UIView *v) { return CGSizeZero; });
+    UReplace(c, @selector(sizeThatFits:), NO, ^CGSize(UIView *v, CGSize z) { return CGSizeZero; });
+    return 1;
+}
+
+#pragma mark - Collapsed table rows
+
+typedef NS_ENUM(NSInteger, UTable) { UTableMore, UTableChats, UTableCalls };
+
+static const void *kRowFlag = &kRowFlag;    // on cells: hidden by Unslop
+static const void *kTableKey = &kTableKey;  // on table views: UHiddenRows
+
+@interface UHiddenRows : NSObject
+@property (nonatomic, strong) NSMutableSet<NSIndexPath *> *rows;
+@property (nonatomic) BOOL pending;
+@property (nonatomic) CFTimeInterval lastRefresh;
+@end
+@implementation UHiddenRows
+- (instancetype)init { if ((self = [super init])) _rows = [NSMutableSet set]; return self; }
+@end
+
+static UHiddenRows *rowsOf(UITableView *tv, BOOL create) {
+    UHiddenRows *r = objc_getAssociatedObject(tv, kTableKey);
+    if (!r && create) {
+        r = UHiddenRows.new;
+        objc_setAssociatedObject(tv, kTableKey, r, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return r;
+}
+
+static BOOL flagged(UITableViewCell *c) { return [objc_getAssociatedObject(c, kRowFlag) boolValue]; }
+
+static BOOL rowHidden(UITableView *tv, NSIndexPath *ip) {
+    UHiddenRows *r = rowsOf(tv, NO);
+    return r && ip && [r.rows containsObject:ip];
+}
+
+// Row counts the table has cached match the data source, so a height-only update
+// cannot trip UITableView's consistency check.
+static BOOL consistent(UITableView *tv) {
+    id<UITableViewDataSource> ds = tv.dataSource;
+    if (!ds || tv.hasUncommittedUpdates) return NO;
+    NSInteger sections = [ds respondsToSelector:@selector(numberOfSectionsInTableView:)]
+        ? [ds numberOfSectionsInTableView:tv] : 1;
+    if (sections != tv.numberOfSections) return NO;
+    for (NSInteger s = 0; s < sections; s++)
+        if ([ds tableView:tv numberOfRowsInSection:s] != [tv numberOfRowsInSection:s]) return NO;
+    return YES;
+}
+
+// Brings the hidden-row set in line with the cells on screen, then re-asks row heights.
+static void recheck(UITableView *tv) {
+    UHiddenRows *r = rowsOf(tv, NO);
+    if (!r || !tv.window) return;
+    BOOL changed = NO, resize = NO;
+    NSMutableSet<NSIndexPath *> *ips = [NSMutableSet setWithArray:tv.indexPathsForVisibleRows ?: @[]];
+    [ips unionSet:r.rows];
+    for (NSIndexPath *ip in ips) {
+        if (ip.section >= tv.numberOfSections || ip.row >= [tv numberOfRowsInSection:ip.section]) {
+            if ([r.rows containsObject:ip]) { [r.rows removeObject:ip]; changed = YES; }
+            continue;
+        }
+        UITableViewCell *c = [tv cellForRowAtIndexPath:ip];
+        if (!c) continue;
+        BOOL want = flagged(c), have = [r.rows containsObject:ip];
+        if (want && !have) { [r.rows addObject:ip]; changed = YES; }
+        if (!want && have) { [r.rows removeObject:ip]; changed = YES; }
+        if (want && c.bounds.size.height > 0.5) resize = YES;
+    }
+    // A cell that stays tall right after a refresh is not retried in a loop.
+    CFTimeInterval now = NSProcessInfo.processInfo.systemUptime;
+    if (resize && now - r.lastRefresh > 0.5) changed = YES;
+    if (!changed || !consistent(tv)) return;
+    r.lastRefresh = now;
+    @try {
+        [UIView performWithoutAnimation:^{ [tv beginUpdates]; [tv endUpdates]; }];
+    } @catch (NSException *e) {
+        ULOG(@"row refresh skipped: %@", e.name);
+    }
+}
+
+static void scheduleRecheck(UITableView *tv) {
+    UHiddenRows *r = rowsOf(tv, NO);
+    if (!r || r.pending) return;
+    r.pending = YES;
+    __weak UITableView *weakTable = tv;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UITableView *t = weakTable;
+        UHiddenRows *x = rowsOf(t, NO);
+        x.pending = NO;
+        if (t) recheck(t);
+    });
+}
+
+static NSString *titleOf(UITableViewCell *c) {
+    for (NSString *n in @[@"title", @"titleLabel"]) {
+        Ivar iv = class_getInstanceVariable(object_getClass(c), n.UTF8String);
+        if (!iv) continue;
+        id l = object_getIvar(c, iv);
+        if ([l isKindOfClass:UILabel.class]) return ((UILabel *)l).text ?: @"";
+    }
+    return @"";
+}
+
+// Asset names (or descriptions, which carry the asset name) of every image in a view tree.
+static void collectImages(UIView *v, NSMutableString *out, int depth) {
+    if (depth > 8) return;
+    if ([v isKindOfClass:UIImageView.class]) {
+        UIImage *img = ((UIImageView *)v).image;
+        if (img) {
+            @try {
+                id n = [img.imageAsset valueForKey:@"assetName"];
+                if ([n isKindOfClass:NSString.class]) [out appendFormat:@"%@ ", n];
+            } @catch (NSException *e) {}
+            [out appendFormat:@"%@ ", img.description];
+        }
+    }
+    for (UIView *s in v.subviews) collectImages(s, out, depth + 1);
+}
+
+static BOOL hasAdView(UIView *v, int depth) {
+    if (depth > 8) return NO;
+    NSString *n = NSStringFromClass(v.class);
+    for (NSString *k in @[@"ListAdView", @"ListAdBigView", @"ListAdCell", @"GADNativeAdView", @"AdsGoogle", @"NativeAdView"])
+        if ([n containsString:k]) return YES;
+    for (UIView *s in v.subviews) if (hasAdView(s, depth + 1)) return YES;
+    return NO;
+}
+
+static BOOL has(NSString *s, NSString *k) { return [s rangeOfString:k options:NSCaseInsensitiveSearch].location != NSNotFound; }
+
+static BOOL hideMoreCell(UITableViewCell *c) {
+    NSString *cn = NSStringFromClass(c.class);
+    if ([cn containsString:@"MoreScreenDatingTableViewCell"]) return UPref(@"hide.dating");
+    if ([cn containsString:@"MoreScreenVOTableViewCell"]) return UPref(@"hide.out");
+    if ([cn containsString:@"MoreScreenVPTableViewCell"]) return UPref(@"hide.plus");
+    if ([cn containsString:@"MoreScreenManageSMBTableViewCell"]) return UPref(@"hide.business");
+    if (UPref(@"ads") && hasAdView(c, 0)) return YES;
+    NSMutableString *img = [NSMutableString string];
+    collectImages(c.contentView, img, 0);
+    NSString *title = titleOf(c);
+    if (UPref(@"hide.out") && (has(img, @"moreScreenVOIcon") || [title hasPrefix:@"Viber Out"])) return YES;
+    if (UPref(@"hide.esim") && (has(img, @"esim") || [title containsString:@"eSIM"])) return YES;
+    if (UPref(@"hide.plus") && (has(img, @"premiumIcon") || [title containsString:@"Viber Plus"])) return YES;
+    if (UPref(@"hide.business") && has(img, @"CommercialAccount")) return YES;
+    if (UPref(@"hide.dating") && has(img, @"dating")) return YES;
+    if (UPref(@"hide.chatgpt") && (has(img, @"chatgpt") || has(title, @"ChatGPT"))) return YES;
+    return NO;
+}
+
+static BOOL vmFlag(id vm, NSString *sel) {
+    SEL s = NSSelectorFromString(sel);
+    if (![vm respondsToSelector:s]) return NO;
+    return ((BOOL (*)(id, SEL))objc_msgSend)(vm, s);
+}
+
+// The ChatGPT bot chat (pinned, suggested or regular). Matched by its fixed
+// name, which Viber does not translate. Nothing is logged about chats.
+static BOOL isChatGPTChat(UITableViewCell *c) {
+    if (![c respondsToSelector:NSSelectorFromString(@"cellData")]) return NO;
+    id vm = [c valueForKey:@"cellData"];
+    if (![vm respondsToSelector:NSSelectorFromString(@"conversationName")]) return NO;
+    NSString *name = [vm valueForKey:@"conversationName"];
+    if (![name isKindOfClass:NSString.class]) return NO;
+    name = [name stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+    if ([name caseInsensitiveCompare:@"ChatGPT"] == NSOrderedSame) return YES;
+    BOOL bot = vmFlag(vm, @"isAIBotOrAssistant") || vmFlag(vm, @"isAIAssistant") ||
+               vmFlag(vm, @"isBot") || vmFlag(vm, @"isSuggestionBot") || vmFlag(vm, @"isApp");
+    return bot && has(name, @"ChatGPT");
+}
+
+static BOOL hideChatsCell(UITableViewCell *c) {
+    NSString *cn = NSStringFromClass(c.class);
+    if ([cn containsString:@"ViberOutFreeCampaignCell"]) return UPref(@"hide.out");
+    return UPref(@"hide.chatgpt") && isChatGPTChat(c);
+}
+
+static BOOL hideCallsCell(UITableViewCell *c) {
+    return UPref(@"hide.out") && [NSStringFromClass(c.class) containsString:@"ViberOut"];
+}
+
+static BOOL shouldHide(UTable kind, UITableViewCell *c) {
+    switch (kind) {
+        case UTableMore: return hideMoreCell(c);
+        case UTableChats: return hideChatsCell(c);
+        case UTableCalls: return hideCallsCell(c);
+    }
+    return NO;
+}
+
+static void noteCell(UTable kind, UITableView *tv, NSIndexPath *ip, UITableViewCell *c) {
+    if (![tv isKindOfClass:UITableView.class] || ![c isKindOfClass:UITableViewCell.class] || !ip) return;
+    BOOL hide = shouldHide(kind, c), was = flagged(c);
+    UHiddenRows *r = rowsOf(tv, hide);
+    if (hide) {
+        objc_setAssociatedObject(c, kRowFlag, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        c.hidden = YES;
+        [r.rows addObject:ip];
+        scheduleRecheck(tv);
+    } else {
+        if (was) {
+            objc_setAssociatedObject(c, kRowFlag, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            c.hidden = NO;
+        }
+        if ([r.rows containsObject:ip]) { [r.rows removeObject:ip]; scheduleRecheck(tv); }
+    }
+}
+
+static int hookCells(UTable kind, Class ds) {
+    SEL s = @selector(tableView:cellForRowAtIndexPath:);
+    id (*orig)(id, SEL, id, id) = (void *)Orig(ds, s);
+    return UReplace(ds, s, NO, ^id(id me, UITableView *tv, NSIndexPath *ip) {
+        UITableViewCell *c = orig(me, s, tv, ip);
+        noteCell(kind, tv, ip, c);
+        return c;
+    }) ? 1 : 0;
+}
+
+static int hookHeights(Class del) {
+    if (!del) return 0;
+    SEL s = @selector(tableView:heightForRowAtIndexPath:);
+    CGFloat (*orig)(id, SEL, id, id) = (void *)Orig(del, s);
+    id blk = ^CGFloat(id me, UITableView *tv, NSIndexPath *ip) {
+        if (rowHidden(tv, ip)) return 0;
+        return orig ? orig(me, s, tv, ip) : tv.rowHeight;
+    };
+    if (orig) return UReplace(del, s, NO, blk) ? 1 : 0;
+    // Not implemented by Viber: add it. UITableView checks for it when the delegate
+    // is set, which happens after this runs.
+    return class_addMethod(del, s, imp_implementationWithBlock(blk), "d32@0:8@16@24") ? 1 : 0;
+}
+
+static BOOL sectionHidden(UITableView *tv, NSInteger s) {
+    UHiddenRows *r = rowsOf(tv, NO);
+    if (!r.rows.count || !tv.dataSource) return NO;
+    NSInteger n = [tv.dataSource tableView:tv numberOfRowsInSection:s];
+    if (n <= 0) return NO;
+    for (NSInteger i = 0; i < n; i++)
+        if (![r.rows containsObject:[NSIndexPath indexPathForRow:i inSection:s]]) return NO;
+    return YES;
+}
+
+// Header and footer of a section whose rows are all hidden collapse too.
+static int hookSectionChrome(Class del) {
+    int n = 0;
+    for (NSString *name in @[@"tableView:heightForHeaderInSection:", @"tableView:heightForFooterInSection:"]) {
+        SEL s = NSSelectorFromString(name);
+        CGFloat (*orig)(id, SEL, id, NSInteger) = (void *)Orig(del, s);
+        if (UReplace(del, s, NO, ^CGFloat(id me, UITableView *tv, NSInteger sec) {
+            if (sectionHidden(tv, sec)) return CGFLOAT_MIN;
+            return orig(me, s, tv, sec);
+        })) n++;
+    }
+    for (NSString *name in @[@"tableView:viewForHeaderInSection:", @"tableView:viewForFooterInSection:"]) {
+        SEL s = NSSelectorFromString(name);
+        id (*orig)(id, SEL, id, NSInteger) = (void *)Orig(del, s);
+        if (UReplace(del, s, NO, ^id(id me, UITableView *tv, NSInteger sec) {
+            if (sectionHidden(tv, sec)) return nil;
+            return orig(me, s, tv, sec);
+        })) n++;
+    }
+    return n;
+}
+
+// Row moves, inserts and deletes shift index paths: re-check the hidden rows afterwards.
+static void hookTableUpdates(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        Class t = UITableView.class;
+        for (NSString *name in @[@"insertRowsAtIndexPaths:withRowAnimation:", @"deleteRowsAtIndexPaths:withRowAnimation:",
+                                 @"insertSections:withRowAnimation:", @"deleteSections:withRowAnimation:",
+                                 @"reloadSections:withRowAnimation:"]) {
+            SEL s = NSSelectorFromString(name);
+            void (*orig)(id, SEL, id, NSInteger) = (void *)Orig(t, s);
+            UReplace(t, s, NO, ^(UITableView *tv, id what, NSInteger anim) {
+                orig(tv, s, what, anim);
+                scheduleRecheck(tv);
+            });
+        }
+        SEL mr = @selector(moveRowAtIndexPath:toIndexPath:);
+        void (*origMove)(id, SEL, id, id) = (void *)Orig(t, mr);
+        UReplace(t, mr, NO, ^(UITableView *tv, id a, id b) { origMove(tv, mr, a, b); scheduleRecheck(tv); });
+        SEL ms = @selector(moveSection:toSection:);
+        void (*origMoveSec)(id, SEL, NSInteger, NSInteger) = (void *)Orig(t, ms);
+        UReplace(t, ms, NO, ^(UITableView *tv, NSInteger a, NSInteger b) { origMoveSec(tv, ms, a, b); scheduleRecheck(tv); });
+        // UITableView may un-hide a cell while laying it out; keep collapsed rows hidden.
+        Class cc = UITableViewCell.class;
+        SEL sh = @selector(setHidden:);
+        void (*origHidden)(id, SEL, BOOL) = (void *)Orig(cc, sh);
+        UReplace(cc, sh, NO, ^(UITableViewCell *c, BOOL h) { origHidden(c, sh, h || flagged(c)); });
+    });
+}
+
+static int hideRows(UTable kind, NSString *dataSource, NSString *delegate, BOOL sections) {
+    hookTableUpdates();
+    Class ds = Cls(dataSource), del = [delegate isEqual:dataSource] ? ds : Cls(delegate);
+    int n = hookCells(kind, ds) + hookHeights(del);
+    if (sections && del) n += hookSectionChrome(del);
+    return n;
+}
+
+#pragma mark - Features
+
+static void hideChatGPT(void) {
+    int n = 0;
+    // Search: entry point and the "Ask ChatGPT" results banner and button.
+    n += Force(Cls(@"ViberSearch.SearchChatGPTEntrypointFeatureSwitcherImpl"), @[@"isEnabled"], NO);
+    n += UHideViews(@"ViberSearch.AskChatGPTCTAButton", NO);
+    n += UHideViews(@"ViberSearch.AskChatGPTResultsBannerButton", NO);
+    // "ChatGPT is now in Viber / Try ChatGPT for free" at launch, and its tab variant.
+    n += NeverShow(Cls(@"ViberAIOnboarding.AIOnboardingStartScreenPresentationManagerImpl"));
+    n += Force(Cls(@"ViberAIOnboarding.ChatGPTTabMultiConsentControllerImpl"),
+               @[@"isEligibleForExperiment", @"shouldShowChatGPTTabMultiConsent"], NO);
+    // Campaign that opens the ChatGPT chat and sends a first message.
+    n += UReplace(Cls(@"VIBUIManager"), NSSelectorFromString(@"openAndSendCampaignMessage:completion:"), NO,
+                  ^(id me, NSString *msg, void (^done)(BOOL)) { if (done) done(NO); }) ? 1 : 0;
+    // "Connect ChatGPT" footer under bot replies.
+    n += UHideViews(@"ViberChatUI.ChatGPTLoginFooterView", NO);
+    ULOG(@"hide chatgpt hooked (%d)", n);
+}
+
+static void hideDating(void) {
+    Class c = Cls(@"ViberDatingShared.DatingServiceAvailabilityCheckerImpl");
+    int n = Force(c, @[@"isDatingFlowAvailable", @"isMainEntryPointAvailable", @"isMainChatsListEntryPointAvailable",
+                       @"isChatListEmptyStateItemAvailable", @"isChatListBadgeAvailable",
+                       @"isLikesMainEntryPointAvailable", @"isSubscriptionMainEntryPointAvailable",
+                       @"isSubscriptionCouponsMainEntryPointAvailable"], NO);
+    n += UReplace(c, NSSelectorFromString(@"unreadBadgeValue"), NO, ^long long(id me) { return 0; }) ? 1 : 0;
+    n += ObserveNo(c, @"observeDatingAvailable:");
+    n += ObserveNo(c, @"observeIsMainChatsListEntryPointAvailable:");
+    n += ObserveNoNotify(c, @"observeDatingFlowAvailabilityWithNotifyOnObserve:handler:");
+    SEL badge = NSSelectorFromString(@"observeChatListBadgeWithHandler:");
+    id (*origBadge)(id, SEL, id) = (void *)Orig(c, badge);
+    n += UReplace(c, badge, NO, ^id(id me, void (^h)(long long)) {
+        return origBadge(me, badge, h ? ^(long long v) { h(0); } : nil);
+    }) ? 1 : 0;
+    // Heart button in the Chats top bar.
+    n += UHideViews(@"ViberDatingChatList.DatingChatListBarItemViewImpl", NO);
+    ULOG(@"hide dating hooked (%d)", n);
+}
+
+static void hideViberOut(void) {
+    Class s = Cls(@"Viber.ChatsListModuleSettingsImpl");
+    int n = Force(s, @[@"viberOutFreeCampaignShouldShowChatItem"], NO);
+    n += ObserveNo(s, @"observeViberOutFreeCampaignShouldShowChatItem:");
+    n += UHideViews(@"ViberKeypad.KeypadViberOutPromoView", NO);
+    n += UHideViews(@"ViberCalltacts.ContactsViberOutBannerCell", NO);
+    ULOG(@"hide viber out hooked (%d)", n);
+}
+
+static void hideViberPlus(void) {
+    int n = NeverShow(Cls(@"ViberPlusOffer.PremiumOfferStartScreenPresentationManagerImpl"));
+    n += UHideViews(@"ViberPlusOffer.PremiumStickerMarketPromoBannerView", NO);
+    ULOG(@"hide viber plus hooked (%d)", n);
+}
+
+static void hideEsim(void) {
+    int n = Force(Cls(@"ViberEsim.EsimAvailabilityCheckerImpl"),
+                  @[@"isEsimFeatureAvailable", @"needToShowFTUEMoreScreen"], NO);
+    ULOG(@"hide esim hooked (%d)", n);
+}
+
+// "Profile info / Enter your details": Viber's launch sequence asks this manager
+// whether to show it. It is never shown; profile data is not touched.
+static void skipProfilePrompt(void) {
+    int n = NeverShow(Cls(@"Viber.UserDetailsPresentationManager"));
+    n += Force(Cls(@"Viber.UserDetailsPresentationManagerSettingsImpl"), @[@"isAddDetailsScreenShown"], YES);
+    ULOG(@"skip profile prompt hooked (%d)", n);
+}
 
 void UInstallHide(void) {
+    if (UPref(@"hide.chatgpt")) hideChatGPT();
+    if (UPref(@"hide.dating")) hideDating();
+    if (UPref(@"hide.out")) hideViberOut();
+    if (UPref(@"hide.plus")) hideViberPlus();
+    if (UPref(@"hide.esim")) hideEsim();
+    if (UPref(@"skipprofile")) skipProfilePrompt();
+
+    BOOL more = UPref(@"ads") || UPref(@"hide.chatgpt") || UPref(@"hide.dating") || UPref(@"hide.out") ||
+                UPref(@"hide.plus") || UPref(@"hide.esim") || UPref(@"hide.business");
+    if (more)
+        ULOG(@"more rows hooked (%d)", hideRows(UTableMore, @"Viber.MoreScreenTableViewDataSource",
+                                                @"Viber.MoreScreenViewController", YES));
+    if (UPref(@"hide.chatgpt") || UPref(@"hide.out"))
+        ULOG(@"chats rows hooked (%d)", hideRows(UTableChats, @"ViberChatsList.ChatsListViewController",
+                                                 @"ViberChatsList.ChatsListViewController", NO));
+    if (UPref(@"hide.out")) {
+        int n = hideRows(UTableCalls, @"ViberCalltacts.CallsTabContactsViewController",
+                         @"ViberCalltacts.CallsTabContactsViewController", NO);
+        n += hideRows(UTableCalls, @"ViberCalltacts.ContactsViewController",
+                      @"ViberCalltacts.ContactsViewController", NO);
+        ULOG(@"calls rows hooked (%d)", n);
+    }
 }

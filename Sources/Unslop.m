@@ -16,7 +16,7 @@ static NSArray<NSString *> *KilledSwitchers(void) {
              @"AdsBigNativeChatListPlacement", @"AdsChatListBigLayoutCapping",
              @"AdsChatListExtraRequestInSession", @"AdsMediaViewSmallPlacements",
              @"AdsDatingFeedPosition", @"AdsExploreRefresh", @"AdsSearchScreen",
-             @"LensesAdsFeature", @"SearchChatGPTEntrypoint", @"SearchChatGPTResultsBanner"];
+             @"LensesAdsFeature"];
 }
 // ------------------------------------------------------------------------
 
@@ -67,10 +67,29 @@ static void hookAds(void) {
         if (replaceMethod(all[i], NSSelectorFromString(@"isEnabled"), NO, ^BOOL(id s) { return NO; })) hit++;
     }
     free(all);
-    ULOG(@"ads hooked, %d switchers off", hit);
+    // More screen: the sponsored row comes from the More tab ad manager. With no ad
+    // loaded and no requests made, the More screen is built without an ad row.
+    int more = 0;
+    Class mt = NSClassFromString(@"_TtC12ViberAdsCore21MoreTabAdsManagerImpl");
+    if (!mt) ULOG(@"missing class MoreTabAdsManagerImpl");
+    more += replaceMethod(mt, NSSelectorFromString(@"currentAdItemViewModel"), NO, ^id(id s) { return nil; });
+    more += replaceMethod(mt, NSSelectorFromString(@"setCurrentAdItemViewModel:"), NO, ^(id s, id vm) {});
+    more += replaceMethod(mt, NSSelectorFromString(@"isAdLoaded"), NO, ^BOOL(id s) { return NO; });
+    for (NSString *sel in @[@"handleMoreTabDisplayed", @"handleViewDidAppear", @"trackViewableImpression"])
+        more += replaceMethod(mt, NSSelectorFromString(sel), NO, ^(id s) {});
+    more += replaceMethod(mt, NSSelectorFromString(@"handleWillDisplayAdWithIsViewAppeared:"), NO, ^(id s, BOOL a) {});
+    more += replaceMethod(mt, NSSelectorFromString(@"handleWillEnterForegroundWithCheckIfViewAppearedClosure:viewAppearedInForegroundCompletion:"),
+                          NO, ^(id s, id check, id done) {});
+    Class mv = NSClassFromString(@"_TtC5Viber23MoreScreenViewModelImpl");
+    if (!mv) ULOG(@"missing class MoreScreenViewModelImpl");
+    more += replaceMethod(mv, NSSelectorFromString(@"isAdsPlacementVisible"), NO, ^BOOL(id s) { return NO; });
+    more += replaceMethod(mv, NSSelectorFromString(@"didUpdateAdsViewModel"), NO, ^(id s) {});
+    ULOG(@"ads hooked, %d switchers off, %d more tab hooks", hit, more);
 }
 
 #pragma mark - Promo banners / nags
+
+int UHideViews(NSString *name, BOOL dismiss);   // Hide.m
 
 static void hookPromos(void) {
     Class p = NSClassFromString(@"VIBRemoteBannerPresenter");
@@ -78,7 +97,10 @@ static void hookPromos(void) {
     replaceMethod(p, @selector(presentBannerView:withPresenter:animated:), YES, ^(id c, id v, id pr, BOOL a) {});
     Class f = NSClassFromString(@"_TtC11ViberChatUI22ChatGPTLoginFooterView");
     replaceMethod(f, @selector(didMoveToWindow), NO, ^(UIView *v) { v.hidden = YES; });
-    ULOG(@"promos hooked");
+    // AI bot cards at the top of Chats ("Your News" and similar): hidden, then closed
+    // through their own close button so Viber removes the slot and remembers it.
+    int cards = UHideViews(@"ViberAIAssistants.AIBotChatListBannerCardView", YES);
+    ULOG(@"promos hooked, %d card classes", cards);
 }
 
 #pragma mark - Incoming typing indicators (display only)

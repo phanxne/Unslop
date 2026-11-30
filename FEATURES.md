@@ -19,16 +19,16 @@ Last updated: 2026-11-30
 
 | Name | Status | Notes |
 |---|---|---|
-| Remove ads | Partial | Chat list ad managers and ad feature flags are off. A sponsored row still showed on the More screen. |
-| Remove promos | Partial | Remote banners and the ChatGPT login footer are hidden. The "Your News" card at the top of Chats still shows. |
+| Remove ads | Untested | Chat list ad managers and ad feature flags are off. Fix for the sponsored row on the More screen is built, not yet verified: the More tab ad manager never loads or reports an ad, and a More row that still holds an ad view is collapsed. |
+| Remove promos | Untested | Remote banners and the ChatGPT login footer are hidden. Fix for the "Your News" card at the top of Chats is built, not yet verified: AI bot banner cards are hidden and closed through their own close button, so Viber removes the slot. |
 | Hide typing indicators | Untested | Hides *incoming* typing and recording indicators only. |
-| Hide ChatGPT | Planned | Switch is in settings, no effect yet. Remove ChatGPT everywhere: tab, pinned chat, search entry, banners, Connect card, the "ChatGPT is now in Viber" popup. Also keeps it out of Edit tab bar…. |
-| Hide Viber Dating | Planned | Switch is in settings, no effect yet. Tab, More screen row, chat list heart button, dating banners. Also keeps it out of Edit tab bar…. |
-| Hide Viber Out | Planned | Switch is in settings, no effect yet. More screen row and call upsells. |
-| Hide Viber Plus | Planned | Switch is in settings, no effect yet. More screen row and premium upsells. |
-| Hide Viber eSIM | Planned | Switch is in settings, no effect yet. More screen row. |
-| Hide Business Account | Planned | Switch is in settings, no effect yet. More screen row. |
-| Skip profile prompt | Planned | The "Profile info / Enter your details" screen that opens on sign-in and sometimes on launch. |
+| Hide ChatGPT | Untested | Hides the ChatGPT chat in Chats (pinned or suggested, matched by its name), the search entry point and the "Ask ChatGPT" banner and button, the "ChatGPT is now in Viber" launch screen and its tab variant, the campaign that opens the ChatGPT chat, the "Connect ChatGPT" footer, and ChatGPT rows on the More screen. The tab itself is dropped by the tab bar code. |
+| Hide Viber Dating | Untested | Dating availability checks answer no, so the More row, the heart button in the Chats top bar, the Chats empty state item and dating badges are not built. The heart button view and the More row are also hidden directly as a fallback. The tab itself is dropped by the tab bar code. |
+| Hide Viber Out | Untested | Collapses the More screen row, the free-call campaign item in Chats and Viber Out rows in Calls and contacts. Hides the Viber Out banner in contacts and the keypad promo. |
+| Hide Viber Plus | Untested | Collapses the More screen row, skips the Viber Plus offer screen at launch and hides the sticker market promo banner. |
+| Hide Viber eSIM | Untested | eSIM availability answers no, so the More screen is built without the row. The row is also collapsed if it still appears. |
+| Hide Business Account | Untested | Collapses the business account rows (create and manage) on the More screen. |
+| Skip profile prompt | Untested | Viber's launch sequence is told not to show the "Profile info / Enter your details" screen. Nothing is filled in or sent and profile data is unchanged. Not yet known whether the screen right after sign-in takes the same path. |
 
 ## Tabs
 
