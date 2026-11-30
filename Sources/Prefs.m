@@ -8,8 +8,13 @@ void UPrefsRegister(void) {
     for (NSString *k in @[@"ads", @"promos", @"typing",
                           @"tab.explore", @"tab.stories", @"tab.marketplace",
                           @"tab.chatgpt", @"tab.dating", @"tab.pay",
-                          @"theme.native", @"theme.chat", @"theme.tint"])
+                          @"theme.native", @"theme.chat", @"theme.tint",
+                          @"hide.chatgpt", @"hide.dating", @"hide.out", @"hide.plus",
+                          @"hide.esim", @"hide.business", @"confirm.send"])
         d[K(k)] = @YES;
+    for (NSString *k in @[@"confirm.call", @"confirm.video", @"confirm.react",
+                          @"priv.typing", @"priv.online", @"priv.seen"])
+        d[K(k)] = @NO;
     [NSUserDefaults.standardUserDefaults registerDefaults:d];
     // Companion mode is launch-argument only now (see Companion.m); drop any
     // value an older build stored, which would otherwise be stuck on.

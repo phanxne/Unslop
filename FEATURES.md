@@ -13,7 +13,7 @@ Status key:
 - **Broken**: built, but does not work right now.
 - **Planned**: not built yet. The name is the one it will get in settings.
 
-Last updated: 2026-11-29
+Last updated: 2026-11-30
 
 ## Clean up
 
@@ -22,19 +22,37 @@ Last updated: 2026-11-29
 | Remove ads | Partial | Chat list ad managers and ad feature flags are off. A sponsored row still showed on the More screen. |
 | Remove promos | Partial | Remote banners and the ChatGPT login footer are hidden. The "Your News" card at the top of Chats still shows. |
 | Hide typing indicators | Untested | Hides *incoming* typing and recording indicators only. |
+| Hide ChatGPT | Planned | Switch is in settings, no effect yet. Remove ChatGPT everywhere: tab, pinned chat, search entry, banners, Connect card, the "ChatGPT is now in Viber" popup. Also keeps it out of Edit tab bar…. |
+| Hide Viber Dating | Planned | Switch is in settings, no effect yet. Tab, More screen row, chat list heart button, dating banners. Also keeps it out of Edit tab bar…. |
+| Hide Viber Out | Planned | Switch is in settings, no effect yet. More screen row and call upsells. |
+| Hide Viber Plus | Planned | Switch is in settings, no effect yet. More screen row and premium upsells. |
+| Hide Viber eSIM | Planned | Switch is in settings, no effect yet. More screen row. |
+| Hide Business Account | Planned | Switch is in settings, no effect yet. More screen row. |
+| Skip profile prompt | Planned | The "Profile info / Enter your details" screen that opens on sign-in and sometimes on launch. |
 
 ## Tabs
 
-Turn a tab off to remove it from the tab bar.
+| Name | Status | Notes |
+|---|---|---|
+| Edit tab bar… | Planned | Row is in settings, opens an empty screen for now. Reorder, remove and add tabs (any Viber screen, e.g. Contacts, My Notes, Viber settings, Communities), pick the start tab, hide tab labels, rename and re-icon tabs. Replaces the old per-tab switches (Explore, Stories, Marketplace, ChatGPT, Dating, Viber Pay), which are no longer in settings; their stored values still apply until the editor lands. |
+
+## Confirmations
 
 | Name | Status | Notes |
 |---|---|---|
-| Explore | Untested | |
-| Stories | Untested | |
-| Marketplace | Untested | |
-| ChatGPT | Untested | |
-| Dating | Untested | |
-| Viber Pay | Untested | |
+| Confirm calls | Planned | Switch is in settings, no effect yet. Ask before starting a voice call. |
+| Confirm video calls | Planned | Switch is in settings, no effect yet. Ask before starting a video call. |
+| Confirm sending messages | Planned | Switch is in settings (on by default), no effect yet. Ask before a message is sent. |
+| Confirm reactions | Planned | Switch is in settings, no effect yet. Ask before a reaction is sent. |
+
+## Privacy
+
+| Name | Status | Notes |
+|---|---|---|
+| Don't send typing | Planned | Switch is in settings, no effect yet. Others do not see you typing. |
+| Hide online status | Planned | Switch is in settings, no effect yet. Others do not see you online or your last seen. |
+| Don't send seen | Planned | Switch is in settings, no effect yet. Read messages without sending seen receipts. |
+| Viber Plus privacy features | Planned | Find every Plus feature that is client-side only and add each one here by name. Paid server content (sticker packs, Viber Out, eSIM, subscription status) stays out of scope. |
 
 ## Appearance
 
@@ -50,6 +68,13 @@ Turn a tab off to remove it from the tab bar.
 |---|---|---|
 | Back up chats… | Partial | Round-trip test passes in the Simulator (`make test-backup`). Not re-tested on a device since the WAL fix. |
 | Restore chats… | Partial | Same as above. Staged and applied on the next launch, before Viber opens its data. |
+
+## Settings
+
+| Name | Status | Notes |
+|---|---|---|
+| Export settings… | Planned | Row is in settings, no effect yet. Save Unslop settings, including the tab bar layout, to a file. |
+| Import settings… | Planned | Row is in settings, no effect yet. Load Unslop settings from a file. |
 
 ## Other buttons
 
@@ -68,25 +93,5 @@ Turn a tab off to remove it from the tab bar.
 | App group fallback | Works | Redirects Viber's shared container into the app's own sandbox. |
 | Siri stub | Works | Stops the "Add to Siri" long-press crash in re-signed builds. |
 | Pinned signing (`make install`) | Works | Keeps the keychain group stable between builds so the login survives updates. |
+| Touch lock (development) | Works | Ignores the real touchscreen inside Viber while UI automation drives it, for phones with ghost touches. Off unless a fresh `Library/unslop-touchlock` heartbeat file (expires after 10 minutes) or the `-unslop.touchblock` launch argument names the touchscreen's sender ID. |
 | Companion mode | Broken | Launch argument `-unslop.companion YES` only, never stored. Linking needs a live camera QR scan, so it cannot pair. |
-
-## Planned
-
-| Name | Section | Notes |
-|---|---|---|
-| Hide ChatGPT | Clean up | Remove ChatGPT everywhere: tab, pinned chat, search entry, banners, Connect card. |
-| Hide Viber Dating | Clean up | More screen row, chat list heart button, dating banners. |
-| Hide Viber Out | Clean up | More screen row and call upsells. |
-| Hide Viber Plus | Clean up | More screen row and premium upsells. |
-| Hide Viber eSIM | Clean up | More screen row. |
-| Hide Business Account | Clean up | More screen row. |
-| Confirm calls | Confirmations | Ask before starting a voice call. |
-| Confirm video calls | Confirmations | Ask before starting a video call. |
-| Confirm sending messages | Confirmations | Ask before a message is sent. |
-| Confirm reactions | Confirmations | Ask before a reaction is sent. |
-| Don't send typing | Privacy | Others do not see you typing. Client-side: stop sending the typing event. |
-| Hide online status | Privacy | Others do not see you online or your last seen. |
-| Don't send seen | Privacy | Read messages without sending seen receipts. |
-| Viber Plus privacy features | Privacy | Find every Plus feature that is client-side only and add each one here by name. Paid server content (sticker packs, Viber Out, eSIM, subscription status) stays out of scope. |
-| Export settings… | Settings | Save Unslop settings to a file. |
-| Import settings… | Settings | Load Unslop settings from a file. |

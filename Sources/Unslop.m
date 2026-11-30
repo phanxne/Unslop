@@ -10,15 +10,6 @@
 #define replaceMethod UReplace
 
 // ---- config -------------------------------------------------------------
-// Tabs enabled for removal in Settings; matched against provider/root class names.
-static NSArray<NSString *> *BlockedTabNames(void) {
-    NSMutableArray *a = [NSMutableArray array];
-    NSDictionary *map = @{@"tab.explore": @"Explore", @"tab.stories": @"Shortica",
-                          @"tab.marketplace": @"Marketplace", @"tab.chatgpt": @"ChatGPT",
-                          @"tab.dating": @"Dating", @"tab.pay": @"ViberPay"};
-    for (NSString *k in map) if (UPref(k)) [a addObject:map[k]];
-    return a;
-}
 // Growthbook feature switchers (class-name substrings) forced to isEnabled=NO.
 static NSArray<NSString *> *KilledSwitchers(void) {
     return @[@"BannerAdsPlatform", @"ChatListAdClickers", @"ChatListAdPosition",
@@ -90,50 +81,6 @@ static void hookPromos(void) {
     ULOG(@"promos hooked");
 }
 
-#pragma mark - Tabs
-
-static NSString *providerClassName(UIViewController *vc) {
-    Class lazy = NSClassFromString(@"_TtC20ViberUIComponentsApp28LazyTabBarRootViewController");
-    if (!lazy || ![vc isKindOfClass:lazy]) return nil;
-    Ivar iv = class_getInstanceVariable(lazy, "tabBarItemProvider");
-    if (!iv) return nil;
-    void *ptr = *(void **)((char *)(__bridge void *)vc + ivar_getOffset(iv));
-    if (!ptr || ((uintptr_t)ptr & 7) || malloc_size(ptr) == 0) return nil;
-    Class k = object_getClass((__bridge id)ptr);
-    return k ? NSStringFromClass(k) : nil;
-}
-
-static BOOL tabBlocked(UIViewController *vc) {
-    UIViewController *root = vc;
-    if ([vc isKindOfClass:UINavigationController.class])
-        root = ((UINavigationController *)vc).viewControllers.firstObject ?: vc;
-    NSString *a = NSStringFromClass(root.class);
-    NSString *b = providerClassName(vc) ?: providerClassName(root) ?: @"";
-    return nameHits(a, BlockedTabNames()) || nameHits(b, BlockedTabNames());
-}
-
-static void hookTabs(void) {
-    Class tb = UITabBarController.class;
-    Method m = class_getInstanceMethod(tb, @selector(setViewControllers:animated:));
-    if (!m) return;
-    void (*orig)(id, SEL, NSArray *, BOOL) = (void *)method_getImplementation(m);
-    class_replaceMethod(tb, @selector(setViewControllers:animated:), imp_implementationWithBlock(
-        ^(UITabBarController *s, NSArray<UIViewController *> *vcs, BOOL a) {
-            NSArray *out = vcs;
-            if ([NSStringFromClass(s.class) containsString:@"RotatableTabBarController"]) {
-                NSMutableArray *keep = [NSMutableArray array];
-                for (UIViewController *vc in vcs) {
-                    if (tabBlocked(vc)) ULOG(@"drop tab %@", NSStringFromClass(vc.class));
-                    else [keep addObject:vc];
-                }
-                if (keep.count >= 2) out = keep;   // never strip to nothing
-            }
-            orig(s, @selector(setViewControllers:animated:), out, a);
-            if ([NSStringFromClass(s.class) containsString:@"RotatableTabBarController"]) UInstallSettingsGesture(s);
-        }), method_getTypeEncoding(m));
-    ULOG(@"tabs hooked");
-}
-
 #pragma mark - Incoming typing indicators (display only)
 
 static void hookTyping(void) {
@@ -157,10 +104,14 @@ static void installAll(void) {
         UInstallSiriStub();               // before Viber checks Siri authorization
         UInstallAppGroupFallback();       // before Viber touches its shared container
         UInstallCompanionMode();
-        hookTabs();                       // always: also installs the settings gesture
+        UInstallTouchLock();
+        UInstallTabs();                   // always: also installs the settings gesture
         if (UPref(@"ads")) hookAds();
         if (UPref(@"promos")) hookPromos();
         if (UPref(@"typing")) hookTyping();
+        UInstallHide();
+        UInstallConfirm();
+        UInstallPrivacy();
         UInstallTheme();
     });
 }

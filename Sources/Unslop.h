@@ -21,6 +21,9 @@ void UInstallAppGroupFallback(void);
 // Stubs INPreferences so a missing com.apple.developer.siri entitlement doesn't crash the app.
 void UInstallSiriStub(void);
 
+// Development aid: ignore real touchscreen input during UI automation (launch arguments only).
+void UInstallTouchLock(void);
+
 // Experimental companion (iPad) mode.
 void UInstallCompanionMode(void);
 
@@ -30,6 +33,19 @@ BOOL UStageRestore(NSURL *picked, NSError **err);  // applied at next launch
 BOOL UHasPendingRestore(void);
 BOOL UVerifyBackup(NSURL *file, NSUInteger *count, NSError **err);  // checks structure and SHA-256
 void UApplyPendingRestore(void);                   // call first thing at launch
+
+// Tab bar (Tabs.m): blocked tabs, settings button, "Edit tab bar…" screen.
+void UInstallTabs(void);
+UIViewController *UTabEditorController(void);
+
+// Clean up hides (Hide.m), confirmations (Confirm.m), privacy (Privacy.m).
+void UInstallHide(void);
+void UInstallConfirm(void);
+void UInstallPrivacy(void);
+
+// Export settings… / Import settings… (PrefsIO.m).
+void UExportSettings(UIViewController *from);
+void UImportSettings(UIViewController *from);
 
 // Native look.
 void UInstallTheme(void);

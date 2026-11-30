@@ -30,14 +30,24 @@ static NSDictionary *tog(NSString *t, NSString *d, NSString *k) { return @{@"tit
             sec(@"Clean up", nil, @[
                 tog(@"Remove ads", @"Chat list, inbox and in-view ads", @"ads"),
                 tog(@"Remove promos", @"Banners and upsell nags", @"promos"),
-                tog(@"Hide typing indicators", @"Incoming typing and recording", @"typing")]),
-            sec(@"Tabs", @"Turn a tab off to remove it from the tab bar.", @[
-                tog(@"Explore", nil, @"tab.explore"),
-                tog(@"Stories", nil, @"tab.stories"),
-                tog(@"Marketplace", nil, @"tab.marketplace"),
-                tog(@"ChatGPT", nil, @"tab.chatgpt"),
-                tog(@"Dating", nil, @"tab.dating"),
-                tog(@"Viber Pay", nil, @"tab.pay")]),
+                tog(@"Hide typing indicators", @"Incoming typing and recording", @"typing"),
+                tog(@"Hide ChatGPT", @"Tab, chats, search and banners", @"hide.chatgpt"),
+                tog(@"Hide Viber Dating", @"Tab, More row, heart button, banners", @"hide.dating"),
+                tog(@"Hide Viber Out", @"More row and call upsells", @"hide.out"),
+                tog(@"Hide Viber Plus", @"More row and premium upsells", @"hide.plus"),
+                tog(@"Hide Viber eSIM", @"More row", @"hide.esim"),
+                tog(@"Hide Business Account", @"More row", @"hide.business")]),
+            sec(@"Tabs", nil, @[
+                @{@"title": @"Edit tab bar…", @"action": @"edittabs"}]),
+            sec(@"Confirmations", @"Ask before the action happens.", @[
+                tog(@"Confirm calls", nil, @"confirm.call"),
+                tog(@"Confirm video calls", nil, @"confirm.video"),
+                tog(@"Confirm sending messages", nil, @"confirm.send"),
+                tog(@"Confirm reactions", nil, @"confirm.react")]),
+            sec(@"Privacy", @"Changes what your contacts see. Your own app still shows everything.", @[
+                tog(@"Don't send typing", @"Others don't see you typing", @"priv.typing"),
+                tog(@"Hide online status", @"Others don't see you online or your last seen", @"priv.online"),
+                tog(@"Don't send seen", @"Read messages without seen receipts", @"priv.seen")]),
             sec(@"Appearance", @"Uses system colors, fonts and bars so Viber follows Light, Dark and Dynamic Type.", @[
                 tog(@"Native look", @"System bars and chat list styling", @"theme.native"),
                 tog(@"Native chat", @"Flat system-style bubbles, rounded input field", @"theme.chat"),
@@ -45,6 +55,9 @@ static NSDictionary *tog(NSString *t, NSString *d, NSString *k) { return @{@"tit
             sec(@"Chats", @"A re-signed Viber cannot use Viber's iCloud backup. Save a backup file to Files, iCloud Drive or AirDrop, and restore it after a reinstall. Restore works on the same phone and Apple ID.", @[
                 @{@"title": @"Back up chats…", @"action": @"backup"},
                 @{@"title": @"Restore chats…", @"action": @"restore"}]),
+            sec(@"Settings", nil, @[
+                @{@"title": @"Export settings…", @"action": @"export"},
+                @{@"title": @"Import settings…", @"action": @"import"}]),
             sec(nil, @"Changes apply the next time Viber launches.", @[
                 @{@"title": @"Quit Viber", @"action": @"quit"}]),
             sec(@"About", nil, @[
@@ -90,8 +103,11 @@ static NSDictionary *tog(NSString *t, NSString *d, NSString *k) { return @{@"tit
     } else if ([action isEqual:@"quit"]) {
         cfg.textProperties.color = UIColor.systemRedColor;
         cfg.textProperties.alignment = UIListContentTextAlignmentCenter;
-    } else if ([action isEqual:@"backup"] || [action isEqual:@"restore"]) {
+    } else if ([action isEqual:@"backup"] || [action isEqual:@"restore"] ||
+               [action isEqual:@"export"] || [action isEqual:@"import"]) {
         cfg.textProperties.color = self.view.tintColor;
+    } else if ([action isEqual:@"edittabs"]) {
+        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     } else if ([action isEqual:@"source"]) {
         cfg.textProperties.color = self.view.tintColor;
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
@@ -112,6 +128,12 @@ static NSDictionary *tog(NSString *t, NSString *d, NSString *k) { return @{@"tit
             initForOpeningContentTypes:@[UTTypeData] asCopy:YES];
         p.delegate = self;
         [self presentViewController:p animated:YES completion:nil];
+    } else if ([action isEqual:@"edittabs"]) {
+        [self.navigationController pushViewController:UTabEditorController() animated:YES];
+    } else if ([action isEqual:@"export"]) {
+        UExportSettings(self);
+    } else if ([action isEqual:@"import"]) {
+        UImportSettings(self);
     } else if ([action isEqual:@"source"]) {
         [UIApplication.sharedApplication openURL:[NSURL URLWithString:kRepoURL] options:@{} completionHandler:nil];
     } else if ([action isEqual:@"quit"]) {
