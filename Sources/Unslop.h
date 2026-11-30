@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #import <UIKit/UIKit.h>
 
-#define ULOG(fmt, ...) NSLog(@"[Unslop] " fmt, ##__VA_ARGS__)
+#import <os/log.h>
+// Public os_log so formatted values are readable in the device console
+// (NSLog redacts them as <private>). Never log user data through this.
+#define ULOG(fmt, ...) os_log(OS_LOG_DEFAULT, "[Unslop] %{public}@", [NSString stringWithFormat:fmt, ##__VA_ARGS__])
 
 // Preferences (all default ON). Stored in standard defaults under "unslop.<key>".
 void UPrefsRegister(void);

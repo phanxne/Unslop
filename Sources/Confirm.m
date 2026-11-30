@@ -101,9 +101,13 @@ static void ask(NSString *kind, NSString *title, NSString *action, dispatch_bloc
 static BOOL boolProp(id o, NSArray<NSString *> *names) {
     for (NSString *n in names) {
         SEL s = NSSelectorFromString(n);
-        if (![o respondsToSelector:s]) continue;
-        NSMethodSignature *sig = [o methodSignatureForSelector:s];
-        if (sig.numberOfArguments != 2 || sig.methodReturnType[0] != 'B') continue;
+        // Read the encoding from the runtime: pure Swift objects do not
+        // implement -methodSignatureForSelector:.
+        Method m = o ? class_getInstanceMethod(object_getClass(o), s) : NULL;
+        if (!m || method_getNumberOfArguments(m) != 2) continue;
+        char ret[16] = {0};
+        method_getReturnType(m, ret, sizeof ret);
+        if (ret[0] != 'B' && ret[0] != 'c') continue;
         return ((BOOL (*)(id, SEL))objc_msgSend)(o, s);
     }
     return NO;

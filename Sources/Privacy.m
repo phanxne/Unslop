@@ -60,10 +60,13 @@ static void diag(NSString *kind, NSString *fmt, ...) {
 // Reads an integer-like property without assuming its exact type. -1 if unavailable.
 static long long numProp(id o, NSString *name) {
     SEL s = NSSelectorFromString(name);
-    if (!o || ![o respondsToSelector:s]) return -1;
-    NSMethodSignature *sig = [o methodSignatureForSelector:s];
-    if (sig.numberOfArguments != 2) return -1;
-    switch (sig.methodReturnType[0]) {
+    // Pure Swift objects do not implement -methodSignatureForSelector:, so
+    // read the type encoding from the runtime instead of asking the object.
+    Method m = o ? class_getInstanceMethod(object_getClass(o), s) : NULL;
+    if (!m || method_getNumberOfArguments(m) != 2) return -1;
+    char ret[16] = {0};
+    method_getReturnType(m, ret, sizeof ret);
+    switch (ret[0]) {
         case 'B': return ((BOOL (*)(id, SEL))objc_msgSend)(o, s);
         case 'c': return ((signed char (*)(id, SEL))objc_msgSend)(o, s);
         case 'C': return ((unsigned char (*)(id, SEL))objc_msgSend)(o, s);
@@ -79,9 +82,11 @@ static long long numProp(id o, NSString *name) {
 
 static id objProp(id o, NSString *name) {
     SEL s = NSSelectorFromString(name);
-    if (!o || ![o respondsToSelector:s]) return nil;
-    NSMethodSignature *sig = [o methodSignatureForSelector:s];
-    if (sig.numberOfArguments != 2 || sig.methodReturnType[0] != '@') return nil;
+    Method m = o ? class_getInstanceMethod(object_getClass(o), s) : NULL;
+    if (!m || method_getNumberOfArguments(m) != 2) return nil;
+    char ret[16] = {0};
+    method_getReturnType(m, ret, sizeof ret);
+    if (ret[0] != '@') return nil;
     return ((id (*)(id, SEL))objc_msgSend)(o, s);
 }
 
