@@ -120,9 +120,14 @@ static const void *kTableKey = &kTableKey;  // on table views: UHiddenRows
 @property (nonatomic, strong) NSMutableSet<NSIndexPath *> *rows;
 @property (nonatomic) BOOL pending;
 @property (nonatomic) CFTimeInterval lastRefresh;
+@property (nonatomic, strong) NSMutableIndexSet *headers;   // sections whose header is collapsed
+@property (nonatomic) BOOL force;                           // refresh heights on the next check
 @end
 @implementation UHiddenRows
-- (instancetype)init { if ((self = [super init])) _rows = [NSMutableSet set]; return self; }
+- (instancetype)init {
+    if ((self = [super init])) { _rows = [NSMutableSet set]; _headers = [NSMutableIndexSet indexSet]; }
+    return self;
+}
 @end
 
 static UHiddenRows *rowsOf(UITableView *tv, BOOL create) {
@@ -176,6 +181,7 @@ static void recheck(UITableView *tv) {
     // A cell that stays tall right after a refresh is not retried in a loop.
     CFTimeInterval now = NSProcessInfo.processInfo.systemUptime;
     if (resize && now - r.lastRefresh > 0.5) changed = YES;
+    if (r.force) { r.force = NO; changed = YES; }
     if (!changed || !consistent(tv)) return;
     r.lastRefresh = now;
     @try {
@@ -235,6 +241,15 @@ static BOOL hasAdView(UIView *v, int depth) {
 
 static BOOL has(NSString *s, NSString *k) { return [s rangeOfString:k options:NSCaseInsensitiveSearch].location != NSNotFound; }
 
+// Any label in a view tree mentions the text (used for brand names only).
+static BOOL labelMentions(UIView *v, NSString *text, int depth) {
+    if (!v || depth > 8) return NO;
+    if ([v isKindOfClass:UILabel.class] && has(((UILabel *)v).text ?: @"", text)) return YES;
+    if ([v isKindOfClass:UIButton.class] && has(((UIButton *)v).currentTitle ?: @"", text)) return YES;
+    for (UIView *s in v.subviews) if (labelMentions(s, text, depth + 1)) return YES;
+    return NO;
+}
+
 static BOOL hideMoreCell(UITableViewCell *c) {
     NSString *cn = NSStringFromClass(c.class);
     if ([cn containsString:@"MoreScreenDatingTableViewCell"]) return UPref(@"hide.dating");
@@ -248,9 +263,14 @@ static BOOL hideMoreCell(UITableViewCell *c) {
     if (UPref(@"hide.out") && (has(img, @"moreScreenVOIcon") || [title hasPrefix:@"Viber Out"])) return YES;
     if (UPref(@"hide.esim") && (has(img, @"esim") || [title containsString:@"eSIM"])) return YES;
     if (UPref(@"hide.plus") && (has(img, @"premiumIcon") || [title containsString:@"Viber Plus"])) return YES;
+    // Caller ID is a Viber Plus feature entry.
+    if (UPref(@"hide.plus") && (has(img, @"CallerId") || has(img, @"caller_id") || [title isEqualToString:@"Caller ID"])) return YES;
+    // "Your News": the same AI news promo as the card on Chats.
+    if (UPref(@"promos") && (has(img, @"moreScreenAINews") || [title isEqualToString:@"Your News"])) return YES;
     if (UPref(@"hide.business") && has(img, @"CommercialAccount")) return YES;
     if (UPref(@"hide.dating") && has(img, @"dating")) return YES;
-    if (UPref(@"hide.chatgpt") && (has(img, @"chatgpt") || has(title, @"ChatGPT"))) return YES;
+    if (UPref(@"hide.chatgpt") && (has(img, @"chatgpt") || has(title, @"ChatGPT") ||
+                                   labelMentions(c.contentView, @"ChatGPT", 0))) return YES;
     return NO;
 }
 
@@ -346,23 +366,195 @@ static BOOL sectionHidden(UITableView *tv, NSInteger s) {
     return YES;
 }
 
-// Header and footer of a section whose rows are all hidden collapse too.
-static int hookSectionChrome(Class del) {
+#pragma mark - Promo slots (Braze banners, Calls sticky banner)
+
+static const void *kSlotKey = &kSlotKey;    // on slot views: suppressed by Unslop
+static const void *kZeroKey = &kZeroKey;    // on slot views: our zero-height constraint
+static Class gMoreController;
+
+static UIView *findView(UIView *v, NSString *part, int depth) {
+    if (!v || depth > 6) return nil;
+    if ([NSStringFromClass(v.class) containsString:part]) return v;
+    for (UIView *s in v.subviews) { UIView *f = findView(s, part, depth + 1); if (f) return f; }
+    return nil;
+}
+
+static BOOL onMoreScreen(UIView *v) {
+    for (UIView *x = v; x && gMoreController; x = x.superview)
+        if ([x.nextResponder isKindOfClass:gMoreController]) return YES;
+    return NO;
+}
+
+// Braze marketing banners: all of them with Remove promos; with Hide ChatGPT, the
+// one on the More screen ("Make the most of ChatGPT in Viber" / Connect).
+static BOOL suppressBraze(UIView *b, UIView *newSuperview, UTable kind) {
+    if (UPref(@"promos")) return YES;
+    if (!UPref(@"hide.chatgpt")) return NO;
+    return kind == UTableMore || onMoreScreen(newSuperview ?: b);
+}
+
+// Calls / Contacts sticky slot: holds the Viber Out banner or an ad. Collapsed
+// unless it shows something the user still wants.
+static BOOL stickySuppressed(UIView *sticky) {
+    BOOL out = UPref(@"hide.out"), ads = UPref(@"ads");
+    if (!out && !ads) return NO;
+    Ivar iv = class_getInstanceVariable(object_getClass(sticky), "currentView");
+    id cur = iv ? object_getIvar(sticky, iv) : nil;
+    UIView *content = [cur isKindOfClass:UIView.class] ? cur : nil;
+    if (content && !ads && hasAdView(content, 0)) return NO;
+    if (content && !out && findView(content, @"ViberOut", 0)) return NO;
+    return YES;
+}
+
+// Collapses a slot view outside a table section header: hidden, zero height, and
+// the table header view it sits in (if any) shrinks by the same amount.
+static void collapseSlot(UIView *v) {
+    CGFloat old = v.bounds.size.height;
+    v.hidden = YES;
+    NSMutableArray<NSLayoutConstraint *> *cs = [NSMutableArray arrayWithArray:v.constraints];
+    if (v.superview) [cs addObjectsFromArray:v.superview.constraints];
+    for (NSLayoutConstraint *c in cs)
+        if (c.firstItem == v && c.firstAttribute == NSLayoutAttributeHeight && !c.secondItem && c.constant != 0)
+            c.constant = 0;
+    if (!objc_getAssociatedObject(v, kZeroKey)) {
+        NSLayoutConstraint *z = [v.heightAnchor constraintEqualToConstant:0];
+        z.priority = UILayoutPriorityRequired - 1;
+        z.active = YES;
+        objc_setAssociatedObject(v, kZeroKey, z, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        for (UIView *x = v.superview; x; x = x.superview) {
+            UITableView *tv = (UITableView *)x.superview;
+            if (![tv isKindOfClass:UITableView.class] || tv.tableHeaderView != x) continue;
+            CGRect f = x.frame;
+            if (old > 1 && old < f.size.height) {
+                f.size.height -= old;
+                x.frame = f;
+                tv.tableHeaderView = x;
+            }
+            break;
+        }
+    }
+    [v.superview setNeedsLayout];
+}
+
+static void restoreSlot(UIView *v) {
+    NSLayoutConstraint *z = objc_getAssociatedObject(v, kZeroKey);
+    z.active = NO;
+    objc_setAssociatedObject(v, kZeroKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(v, kSlotKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    v.hidden = NO;
+}
+
+static int hookBrazeBanners(void) {
+    Class c = Cls(@"ViberBrazeAnalytics.BrazeBannerContainerView");
+    if (!c) return 0;
     int n = 0;
-    for (NSString *name in @[@"tableView:heightForHeaderInSection:", @"tableView:heightForFooterInSection:"]) {
-        SEL s = NSSelectorFromString(name);
+    // Not attaching means the banner is never requested or rendered, so the host
+    // never gets a height for it.
+    SEL wm = @selector(willMoveToSuperview:);
+    void (*origWill)(id, SEL, id) = (void *)Orig(c, wm);
+    void (*plainWill)(id, SEL, id) = (void *)class_getMethodImplementation(UIView.class, wm);
+    n += UReplace(c, wm, NO, ^(UIView *v, UIView *sv) {
+        if (objc_getAssociatedObject(v, kSlotKey) || (sv && suppressBraze(v, sv, UTableChats))) {
+            objc_setAssociatedObject(v, kSlotKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            plainWill(v, wm, sv);
+            v.hidden = YES;
+            return;
+        }
+        origWill(v, wm, sv);
+    }) ? 1 : 0;
+    SEL dw = @selector(didMoveToWindow);
+    void (*origWindow)(id, SEL) = (void *)Orig(c, dw);
+    n += UReplace(c, dw, NO, ^(UIView *v) {
+        origWindow(v, dw);
+        if (!v.window) return;
+        if (objc_getAssociatedObject(v, kSlotKey) || suppressBraze(v, nil, UTableChats)) {
+            objc_setAssociatedObject(v, kSlotKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            collapseSlot(v);
+        }
+    }) ? 1 : 0;
+    SEL sh = @selector(setHidden:);
+    void (*origHidden)(id, SEL, BOOL) = (void *)Orig(c, sh);
+    n += UReplace(c, sh, NO, ^(UIView *v, BOOL h) {
+        origHidden(v, sh, h || objc_getAssociatedObject(v, kSlotKey) != nil);
+    }) ? 1 : 0;
+    return n;
+}
+
+static int hookCallsSticky(void) {
+    Class c = Cls(@"ViberCalltacts.ContactsViberOutAndAdsTopStickyViewImpl");
+    if (!c) return 0;
+    SEL ls = @selector(layoutSubviews);
+    void (*origLayout)(id, SEL) = (void *)Orig(c, ls);
+    return UReplace(c, ls, NO, ^(UIView *v) {
+        origLayout(v, ls);
+        BOOL drop = stickySuppressed(v), was = objc_getAssociatedObject(v, kSlotKey) != nil;
+        if (drop) {
+            // Once per view: collapsing again on every layout pass would loop.
+            if (!was) {
+                objc_setAssociatedObject(v, kSlotKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                collapseSlot(v);
+            }
+            v.hidden = YES;
+        } else if (was) {
+            restoreSlot(v);
+        }
+    }) ? 1 : 0;
+}
+
+static BOOL headerSuppressed(UITableView *tv, NSInteger s) {
+    UHiddenRows *r = rowsOf(tv, NO);
+    return r && [r.headers containsIndex:(NSUInteger)s];
+}
+
+// Header views that are only a promo slot: the whole header collapses.
+static BOOL suppressHeader(UTable kind, UIView *v) {
+    if (!v) return NO;
+    switch (kind) {
+        case UTableMore: {
+            UIView *b = findView(v, @"BrazeBannerContainerView", 0);
+            if (b && suppressBraze(b, nil, kind)) return YES;
+            return UPref(@"hide.chatgpt") && labelMentions(v, @"ChatGPT", 0);
+        }
+        case UTableCalls: {
+            UIView *s = findView(v, @"TopStickyView", 0);
+            return s && stickySuppressed(s);
+        }
+        default: return NO;
+    }
+}
+
+// Headers and footers of a section whose rows are all hidden collapse too, and so
+// do headers that only hold a promo slot. Only methods Viber implements are wrapped.
+static int hookSectionChrome(UTable kind, Class del) {
+    int n = 0;
+    SEL hh = @selector(tableView:heightForHeaderInSection:), hf = @selector(tableView:heightForFooterInSection:);
+    SEL vh = @selector(tableView:viewForHeaderInSection:), vf = @selector(tableView:viewForFooterInSection:);
+    for (NSValue *box in @[[NSValue valueWithPointer:hh], [NSValue valueWithPointer:hf]]) {
+        SEL s = box.pointerValue;
+        BOOL header = (s == hh);
         CGFloat (*orig)(id, SEL, id, NSInteger) = (void *)Orig(del, s);
+        if (!orig) continue;
         if (UReplace(del, s, NO, ^CGFloat(id me, UITableView *tv, NSInteger sec) {
-            if (sectionHidden(tv, sec)) return CGFLOAT_MIN;
+            if (sectionHidden(tv, sec) || (header && headerSuppressed(tv, sec))) return CGFLOAT_MIN;
             return orig(me, s, tv, sec);
         })) n++;
     }
-    for (NSString *name in @[@"tableView:viewForHeaderInSection:", @"tableView:viewForFooterInSection:"]) {
-        SEL s = NSSelectorFromString(name);
+    for (NSValue *box in @[[NSValue valueWithPointer:vh], [NSValue valueWithPointer:vf]]) {
+        SEL s = box.pointerValue;
+        BOOL header = (s == vh);
         id (*orig)(id, SEL, id, NSInteger) = (void *)Orig(del, s);
+        if (!orig) continue;
         if (UReplace(del, s, NO, ^id(id me, UITableView *tv, NSInteger sec) {
             if (sectionHidden(tv, sec)) return nil;
-            return orig(me, s, tv, sec);
+            UIView *v = orig(me, s, tv, sec);
+            if (!header || sec < 0) return v;
+            BOOL drop = suppressHeader(kind, v);
+            UHiddenRows *r = rowsOf(tv, drop);
+            BOOL had = [r.headers containsIndex:(NSUInteger)sec];
+            if (drop && !had) { [r.headers addIndex:(NSUInteger)sec]; r.force = YES; scheduleRecheck(tv); }
+            if (!drop && had) { [r.headers removeIndex:(NSUInteger)sec]; r.force = YES; scheduleRecheck(tv); }
+            if (drop) { v.hidden = YES; return nil; }
+            return v;
         })) n++;
     }
     return n;
@@ -401,7 +593,7 @@ static int hideRows(UTable kind, NSString *dataSource, NSString *delegate, BOOL 
     hookTableUpdates();
     Class ds = Cls(dataSource), del = [delegate isEqual:dataSource] ? ds : Cls(delegate);
     int n = hookCells(kind, ds) + hookHeights(del);
-    if (sections && del) n += hookSectionChrome(del);
+    if (sections && del) n += hookSectionChrome(kind, del);
     return n;
 }
 
@@ -482,19 +674,24 @@ void UInstallHide(void) {
     if (UPref(@"hide.esim")) hideEsim();
     if (UPref(@"skipprofile")) skipProfilePrompt();
 
-    BOOL more = UPref(@"ads") || UPref(@"hide.chatgpt") || UPref(@"hide.dating") || UPref(@"hide.out") ||
-                UPref(@"hide.plus") || UPref(@"hide.esim") || UPref(@"hide.business");
-    if (more)
+    BOOL more = UPref(@"ads") || UPref(@"promos") || UPref(@"hide.chatgpt") || UPref(@"hide.dating") ||
+                UPref(@"hide.out") || UPref(@"hide.plus") || UPref(@"hide.esim") || UPref(@"hide.business");
+    if (more) {
+        gMoreController = Cls(@"Viber.MoreScreenViewController");
         ULOG(@"more rows hooked (%d)", hideRows(UTableMore, @"Viber.MoreScreenTableViewDataSource",
                                                 @"Viber.MoreScreenViewController", YES));
+    }
+    if (UPref(@"promos") || UPref(@"hide.chatgpt"))
+        ULOG(@"braze banners hooked (%d)", hookBrazeBanners());
     if (UPref(@"hide.chatgpt") || UPref(@"hide.out"))
         ULOG(@"chats rows hooked (%d)", hideRows(UTableChats, @"ViberChatsList.ChatsListViewController",
                                                  @"ViberChatsList.ChatsListViewController", NO));
-    if (UPref(@"hide.out")) {
+    if (UPref(@"hide.out") || UPref(@"ads")) {
         int n = hideRows(UTableCalls, @"ViberCalltacts.CallsTabContactsViewController",
-                         @"ViberCalltacts.CallsTabContactsViewController", NO);
+                         @"ViberCalltacts.CallsTabContactsViewController", YES);
         n += hideRows(UTableCalls, @"ViberCalltacts.ContactsViewController",
-                      @"ViberCalltacts.ContactsViewController", NO);
+                      @"ViberCalltacts.ContactsViewController", YES);
+        n += hookCallsSticky();
         ULOG(@"calls rows hooked (%d)", n);
     }
 }
