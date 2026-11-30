@@ -754,6 +754,22 @@ static void hideViberOut(void) {
     n += ObserveNo(s, @"observeViberOutFreeCampaignShouldShowChatItem:");
     n += UHideViews(@"ViberKeypad.KeypadViberOutPromoView", NO);
     n += UHideViews(@"ViberCalltacts.ContactsViberOutBannerCell", NO);
+    // Contacts screen (VIBContactsTVC): the "Viber Out Credit / Buy Credit" header is
+    // the Invite Friends header with a Viber Out block added. The screen always gets
+    // the plain Invite Friends header and its height instead.
+    Class tvc = Cls(@"VIBContactsTVC");
+    n += Force(tvc, @[@"displaysVOheader", @"isContactsSearchViberOutHeaderViewSupported"], NO);
+    SEL setVO = NSSelectorFromString(@"setDisplaysVOheader:");
+    void (*origSetVO)(id, SEL, BOOL) = (void *)Orig(tvc, setVO);
+    n += UReplace(tvc, setVO, NO, ^(id me, BOOL on) { origSetVO(me, setVO, NO); }) ? 1 : 0;
+    SEL plain = NSSelectorFromString(@"createInviteFriendView");
+    n += UReplace(tvc, NSSelectorFromString(@"createInviteFriendViewWithViberOut"), NO, ^id(id me) {
+        return ((id (*)(id, SEL))objc_msgSend)(me, plain);
+    }) ? 1 : 0;
+    Class invite = Cls(@"VIBInviteFriendCell");
+    n += UReplace(Cls(@"VIBContactsVOHeader"), @selector(height), YES, ^double(Class me) {
+        return ((double (*)(id, SEL))objc_msgSend)(invite, @selector(height));
+    }) ? 1 : 0;
     ULOG(@"hide viber out hooked (%d)", n);
 }
 
