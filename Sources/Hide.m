@@ -267,6 +267,8 @@ static BOOL hideMoreCell(UITableViewCell *c) {
     if (UPref(@"hide.plus") && (has(img, @"CallerId") || has(img, @"caller_id") || [title isEqualToString:@"Caller ID"])) return YES;
     // "Your News": the same AI news promo as the card on Chats.
     if (UPref(@"promos") && (has(img, @"moreScreenAINews") || [title isEqualToString:@"Your News"])) return YES;
+    // Sticker Market entry with its "new packs" badge.
+    if (UPref(@"promos") && (has(img, @"StickerMarket") || [title isEqualToString:@"Sticker Market"])) return YES;
     if (UPref(@"hide.business") && has(img, @"CommercialAccount")) return YES;
     if (UPref(@"hide.dating") && has(img, @"dating")) return YES;
     if (UPref(@"hide.chatgpt") && (has(img, @"chatgpt") || has(title, @"ChatGPT") ||
@@ -480,9 +482,116 @@ static int hookBrazeBanners(void) {
     return n;
 }
 
+// The Calls / Contacts list is full screen with the sticky slot floating over its
+// top; Viber reserves the slot's space as a fixed top content inset on the table
+// (set once in viewDidLoad). While the slot is collapsed, that inset is removed,
+// also from any later setContentInset: / setScrollIndicatorInsets: calls.
+static const void *kInsetKey = &kInsetKey;   // on table views: NSNumber, top inset removed
+
+static void dropStickyInset(UIView *sticky, BOOL drop) {
+    for (UIView *s in sticky.superview.subviews) {
+        if (![s isKindOfClass:UITableView.class]) continue;
+        UITableView *tv = (UITableView *)s;
+        NSNumber *removed = objc_getAssociatedObject(tv, kInsetKey);
+        if (drop && !removed) {
+            CGFloat top = tv.contentInset.top;
+            if (top < 1) continue;
+            CGFloat oldAdjusted = tv.adjustedContentInset.top;
+            objc_setAssociatedObject(tv, kInsetKey, @(top), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            tv.contentInset = tv.contentInset;                       // re-applied through the hook below
+            [tv setScrollIndicatorInsets:tv.verticalScrollIndicatorInsets];
+            if (tv.contentOffset.y <= -oldAdjusted + 0.5)            // was at the top: stay at the top
+                tv.contentOffset = CGPointMake(tv.contentOffset.x, -tv.adjustedContentInset.top);
+            ULOG(@"calls slot inset removed (%.0f)", top);
+        } else if (!drop && removed) {
+            objc_setAssociatedObject(tv, kInsetKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            UIEdgeInsets i = tv.contentInset;
+            i.top += removed.doubleValue;
+            tv.contentInset = i;
+        }
+    }
+}
+
+static void hookTableInsets(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        Class t = UITableView.class;
+        for (NSString *name in @[@"setContentInset:", @"setScrollIndicatorInsets:"]) {
+            SEL s = NSSelectorFromString(name);
+            void (*orig)(id, SEL, UIEdgeInsets) = (void *)Orig(t, s);
+            UReplace(t, s, NO, ^(UITableView *tv, UIEdgeInsets i) {
+                NSNumber *removed = objc_getAssociatedObject(tv, kInsetKey);
+                if (removed) i.top = MAX(0, i.top - removed.doubleValue);
+                orig(tv, s, i);
+            });
+        }
+    });
+}
+
+// Braze in-app messages (full-screen marketing pop-ups such as the "Viber Dating is
+// here!" campaign). Braze hands each message to its presenter through the
+// BrazeInAppMessagePresenter protocol; the presenter drops it, and Viber's own
+// start-screen slot for Braze never asks to show one.
+static BOOL inAppAboutDating(id msg) {
+    NSMutableString *text = [NSMutableString string];
+    for (NSString *k in @[@"header", @"message", @"extras", @"messageExtras"]) {
+        if (![msg respondsToSelector:NSSelectorFromString(k)]) continue;
+        @try { id v = [msg valueForKey:k]; if (v) [text appendFormat:@"%@ ", v]; } @catch (NSException *e) {}
+    }
+    if (!text.length) [text appendString:[msg description] ?: @""];
+    return has(text, @"Dating");
+}
+
+static int hookBrazeInApp(void) {
+    int n = 0;
+    Class ui = Cls(@"BrazeInAppMessageUI");
+    SEL pm = NSSelectorFromString(@"presentMessage:");
+    void (*orig)(id, SEL, id) = (void *)Orig(ui, pm);
+    n += UReplace(ui, pm, NO, ^(id me, id msg) {
+        if (UPref(@"promos") || (UPref(@"hide.dating") && inAppAboutDating(msg))) {
+            ULOG(@"braze in-app message dropped");   // content is never logged
+            return;
+        }
+        orig(me, pm, msg);
+    }) ? 1 : 0;
+    if (UPref(@"promos")) {
+        Class p = Cls(@"ViberBrazeAnalytics.BrazePresenterImpl");
+        n += NeverShow(p);
+        n += Force(p, @[@"canDisplayMessageImmediately"], NO);
+    }
+    return n;
+}
+
+// Dating promo screens (splash, intro, campaign pop-ups) are never presented while
+// Viber Dating is hidden.
+static BOOL isDatingPromo(UIViewController *vc) {
+    if ([vc isKindOfClass:UINavigationController.class])
+        vc = ((UINavigationController *)vc).viewControllers.firstObject ?: vc;
+    NSString *n = NSStringFromClass(vc.class);
+    if (![n containsString:@"Dating"]) return NO;
+    for (NSString *k in @[@"Splash", @"Intro", @"Popup", @"PopUp", @"Promo", @"Campaign"])
+        if ([n containsString:k]) return YES;
+    return NO;
+}
+
+static int hookDatingPromos(void) {
+    Class c = UIViewController.class;
+    SEL s = @selector(presentViewController:animated:completion:);
+    void (*orig)(id, SEL, id, BOOL, id) = (void *)Orig(c, s);
+    return UReplace(c, s, NO, ^(UIViewController *me, UIViewController *vc, BOOL animated, void (^done)(void)) {
+        if ([vc isKindOfClass:UIViewController.class] && isDatingPromo(vc)) {
+            ULOG(@"dating screen blocked: %@", NSStringFromClass(vc.class));
+            if (done) dispatch_async(dispatch_get_main_queue(), done);
+            return;
+        }
+        orig(me, s, vc, animated, done);
+    }) ? 1 : 0;
+}
+
 static int hookCallsSticky(void) {
     Class c = Cls(@"ViberCalltacts.ContactsViberOutAndAdsTopStickyViewImpl");
     if (!c) return 0;
+    hookTableInsets();
     SEL ls = @selector(layoutSubviews);
     void (*origLayout)(id, SEL) = (void *)Orig(c, ls);
     return UReplace(c, ls, NO, ^(UIView *v) {
@@ -495,8 +604,10 @@ static int hookCallsSticky(void) {
                 collapseSlot(v);
             }
             v.hidden = YES;
+            dropStickyInset(v, YES);
         } else if (was) {
             restoreSlot(v);
+            dropStickyInset(v, NO);
         }
     }) ? 1 : 0;
 }
@@ -683,6 +794,10 @@ void UInstallHide(void) {
     }
     if (UPref(@"promos") || UPref(@"hide.chatgpt"))
         ULOG(@"braze banners hooked (%d)", hookBrazeBanners());
+    if (UPref(@"promos") || UPref(@"hide.dating"))
+        ULOG(@"braze in-app hooked (%d)", hookBrazeInApp());
+    if (UPref(@"hide.dating"))
+        ULOG(@"dating promos hooked (%d)", hookDatingPromos());
     if (UPref(@"hide.chatgpt") || UPref(@"hide.out"))
         ULOG(@"chats rows hooked (%d)", hideRows(UTableChats, @"ViberChatsList.ChatsListViewController",
                                                  @"ViberChatsList.ChatsListViewController", NO));
