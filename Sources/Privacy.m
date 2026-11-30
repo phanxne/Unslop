@@ -6,6 +6,7 @@
 // "[Unslop] priv: blocked <kind>" (rate-limited, no IDs or content).
 #import "Unslop.h"
 #import <objc/runtime.h>
+#import <objc/message.h>
 
 static BOOL hook(NSString *cls, NSString *sel, const char *types, IMP *orig, id block) {
     Class c = NSClassFromString(cls);
@@ -35,6 +36,55 @@ static void blocked(NSString *kind) {
     if (log) ULOG(@"priv: blocked %@", kind);
 }
 
+// Temporary diagnostics: "[Unslop] priv: <kind> diag <what>". Logs only method names,
+// flags and enum values, never IDs. The same line is not repeated within 2 seconds.
+static void diag(NSString *kind, NSString *fmt, ...) NS_FORMAT_FUNCTION(2, 3);
+static void diag(NSString *kind, NSString *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    NSString *what = [[NSString alloc] initWithFormat:fmt arguments:ap];
+    va_end(ap);
+    NSString *line = [NSString stringWithFormat:@"priv: %@ diag %@", kind, what];
+    static NSMutableDictionary<NSString *, NSNumber *> *last;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ last = [NSMutableDictionary dictionary]; });
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    BOOL log = NO;
+    @synchronized (last) {
+        NSNumber *t = last[line];
+        if (!t || now - t.doubleValue >= 2) { last[line] = @(now); log = YES; }
+    }
+    if (log) ULOG(@"%@", line);
+}
+
+// Reads an integer-like property without assuming its exact type. -1 if unavailable.
+static long long numProp(id o, NSString *name) {
+    SEL s = NSSelectorFromString(name);
+    if (!o || ![o respondsToSelector:s]) return -1;
+    NSMethodSignature *sig = [o methodSignatureForSelector:s];
+    if (sig.numberOfArguments != 2) return -1;
+    switch (sig.methodReturnType[0]) {
+        case 'B': return ((BOOL (*)(id, SEL))objc_msgSend)(o, s);
+        case 'c': return ((signed char (*)(id, SEL))objc_msgSend)(o, s);
+        case 'C': return ((unsigned char (*)(id, SEL))objc_msgSend)(o, s);
+        case 's': return ((short (*)(id, SEL))objc_msgSend)(o, s);
+        case 'S': return ((unsigned short (*)(id, SEL))objc_msgSend)(o, s);
+        case 'i': return ((int (*)(id, SEL))objc_msgSend)(o, s);
+        case 'I': return ((unsigned int (*)(id, SEL))objc_msgSend)(o, s);
+        case 'q': case 'l': return ((long long (*)(id, SEL))objc_msgSend)(o, s);
+        case 'Q': case 'L': return (long long)((unsigned long long (*)(id, SEL))objc_msgSend)(o, s);
+        default: return -1;
+    }
+}
+
+static id objProp(id o, NSString *name) {
+    SEL s = NSSelectorFromString(name);
+    if (!o || ![o respondsToSelector:s]) return nil;
+    NSMethodSignature *sig = [o methodSignatureForSelector:s];
+    if (sig.numberOfArguments != 2 || sig.methodReturnType[0] != '@') return nil;
+    return ((id (*)(id, SEL))objc_msgSend)(o, s);
+}
+
 #pragma mark - Don't send typing
 
 static IMP oTyping1, oTypingGroup;
@@ -46,16 +96,55 @@ static int hookTyping(void) {
     n += hook(@"PhoneLibDirectorImpl", @"handleUserIsTypingToNumber:active:chatType:activityType:",
               "B40@0:8@16B24Q28C36", &oTyping1,
               ^BOOL(id me, id number, BOOL active, unsigned long long chatType, unsigned char activity) {
+        diag(@"typing", @"director 1on1 active=%d chatType=%llu activity=%u", active, chatType, activity);
         blocked(@"typing");
         return YES;
     });
     n += hook(@"PhoneLibDirectorImpl", @"handleGroupUserIsTypingWithGroupID:active:activityType:",
               "B32@0:8Q16B24C28", &oTypingGroup,
               ^BOOL(id me, unsigned long long group, BOOL active, unsigned char activity) {
+        diag(@"typing", @"director group active=%d activity=%u", active, activity);
         blocked(@"typing");
         return YES;
     });
     return n;
+}
+
+// Temporary pass-through diagnostics for the layers above the blocking hooks, to see
+// where a chat stops before anything would be sent. The Viber chain is:
+// input field -> -[VIBConvDetailsActor userDidStartTyping] (skipped when Plus "hide
+// typing" is on or specialChatMode is 1 or 2) -> -sendUserActivityActive:activityType:
+// (1:1 for roleType 0x65/0x75, group for 0x66/0x67/0x6d/0x6e, nothing otherwise) ->
+// PhoneService -> PhoneLibDirectorImpl (blocked above).
+static IMP oDidStart, oActivity, oSvc1, oSvcGroup;
+
+static void hookTypingDiag(void) {
+    hook(@"VIBConvDetailsActor", @"userDidStartTyping", "v16@0:8", &oDidStart, ^(id me) {
+        id dc = objProp(objProp(me, @"viewController"), @"dataController");
+        diag(@"typing", @"userDidStartTyping role=0x%llx specialChatMode=%lld",
+             numProp(me, @"roleType"), numProp(dc, @"specialChatMode"));
+        ((void (*)(id, SEL))oDidStart)(me, NSSelectorFromString(@"userDidStartTyping"));
+    });
+    hook(@"VIBConvDetailsActor", @"sendUserActivityActive:activityType:", "v24@0:8B16C20", &oActivity,
+         ^(id me, BOOL active, unsigned char activity) {
+        diag(@"typing", @"sendUserActivity role=0x%llx active=%d activity=%u",
+             numProp(me, @"roleType"), active, activity);
+        ((void (*)(id, SEL, BOOL, unsigned char))oActivity)(me, NSSelectorFromString(@"sendUserActivityActive:activityType:"),
+                                                            active, activity);
+    });
+    hook(@"PhoneService", @"memberTypingToMember:isSecret:isDating:active:activityType:", "v40@0:8@16B24B28B32C36",
+         &oSvc1, ^(id me, id member, BOOL secret, BOOL dating, BOOL active, unsigned char activity) {
+        diag(@"typing", @"phoneService 1on1 active=%d", active);
+        ((void (*)(id, SEL, id, BOOL, BOOL, BOOL, unsigned char))oSvc1)(me,
+            NSSelectorFromString(@"memberTypingToMember:isSecret:isDating:active:activityType:"),
+            member, secret, dating, active, activity);
+    });
+    hook(@"PhoneService", @"userTypingToGroup:active:activityType:", "v32@0:8@16B24C28", &oSvcGroup,
+         ^(id me, id group, BOOL active, unsigned char activity) {
+        diag(@"typing", @"phoneService group active=%d", active);
+        ((void (*)(id, SEL, id, BOOL, unsigned char))oSvcGroup)(me,
+            NSSelectorFromString(@"userTypingToGroup:active:activityType:"), group, active, activity);
+    });
 }
 
 #pragma mark - Hide online status
@@ -77,6 +166,7 @@ static int hookOnline(void) {
     int n = 0;
     n += hook(@"PhoneLibDirectorImpl", @"handleAppModeChangedWithBackground:", "v24@0:8Q16", &oAppMode,
               ^(id me, unsigned long long mode) {
+        diag(@"online", @"director handleAppModeChanged mode=%llu", mode);
         if (mode == 0) blocked(@"online");
         ((void (*)(id, SEL, unsigned long long))oAppMode)(me, NSSelectorFromString(@"handleAppModeChangedWithBackground:"), 1);
     });
@@ -97,6 +187,7 @@ static int hookOnline(void) {
                                   unsigned long long appMode, unsigned long long notif, unsigned long long pixie,
                                   id http, id conf, unsigned long long net,
                                   BOOL m2m, BOOL turnFlow, BOOL turnNtc, BOOL dating, id queue, id handler) {
+        diag(@"online", @"director register appMode=%llu", appMode);
         if (appMode == 0) blocked(@"online");
         return ((RegisterFn)oRegister)(me, NSSelectorFromString(reg), d1, d2, d3, d4, d5, d6,
                                        udid, push, voip, key, abv, country, cc, number, ptt,
@@ -105,6 +196,53 @@ static int hookOnline(void) {
                                        m2m, turnFlow, turnNtc, dating, queue, handler);
     });
     return n;
+}
+
+// Temporary pass-through diagnostics around the app-mode path, to find which call the
+// client actually makes on launch and on background/foreground in this Viber version.
+static IMP oSafeAppMode, oInBg, oConnect, oDisconnect, oConnectivity, oTestConn;
+
+static void hookOnlineDiag(void) {
+    hook(@"_TtC13ViberVoiceLib20SafePhoneLibDirector", @"handleAppModeChangedWithBackground:", "v24@0:8Q16",
+         &oSafeAppMode, ^(id me, unsigned long long mode) {
+        // state 1 = forwarded to the inner director now, otherwise queued until it is ready.
+        diag(@"online", @"safeDirector handleAppModeChanged mode=%llu state=%lld", mode,
+             numProp(me, @"libDirectorState"));
+        ((void (*)(id, SEL, unsigned long long))oSafeAppMode)(me,
+            NSSelectorFromString(@"handleAppModeChangedWithBackground:"), mode);
+    });
+    hook(@"PhoneService", @"isInBackgroundForVoiceLibStart", "B16@0:8", &oInBg, ^BOOL(id me) {
+        BOOL r = ((BOOL (*)(id, SEL))oInBg)(me, NSSelectorFromString(@"isInBackgroundForVoiceLibStart"));
+        diag(@"online", @"phoneService isInBackgroundForVoiceLibStart=%d", r);
+        return r;
+    });
+    hook(@"PhoneLibDirectorImpl", @"connect", "v16@0:8", &oConnect, ^(id me) {
+        diag(@"online", @"director connect");
+        ((void (*)(id, SEL))oConnect)(me, NSSelectorFromString(@"connect"));
+    });
+    hook(@"PhoneLibDirectorImpl", @"disconnect", "v16@0:8", &oDisconnect, ^(id me) {
+        diag(@"online", @"director disconnect");
+        ((void (*)(id, SEL))oDisconnect)(me, NSSelectorFromString(@"disconnect"));
+    });
+    hook(@"PhoneLibDirectorImpl", @"handleConnectivityChangeWithStatus:", "v24@0:8Q16", &oConnectivity,
+         ^(id me, unsigned long long status) {
+        diag(@"online", @"director connectivity status=%llu", status);
+        ((void (*)(id, SEL, unsigned long long))oConnectivity)(me,
+            NSSelectorFromString(@"handleConnectivityChangeWithStatus:"), status);
+    });
+    hook(@"PhoneLibDirectorImpl", @"testConnectionWithReason:", "v24@0:8Q16", &oTestConn,
+         ^(id me, unsigned long long reason) {
+        diag(@"online", @"director testConnection reason=%llu", reason);
+        ((void (*)(id, SEL, unsigned long long))oTestConn)(me, NSSelectorFromString(@"testConnectionWithReason:"), reason);
+    });
+    // App state markers to line the calls above up with.
+    NSNotificationCenter *nc = NSNotificationCenter.defaultCenter;
+    for (NSString *name in @[UIApplicationDidBecomeActiveNotification, UIApplicationWillResignActiveNotification,
+                             UIApplicationDidEnterBackgroundNotification, UIApplicationWillEnterForegroundNotification]) {
+        [nc addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note) {
+            diag(@"online", @"app %@", [note.name stringByReplacingOccurrencesOfString:@"Notification" withString:@""]);
+        }];
+    }
 }
 
 #pragma mark - Don't send seen
@@ -145,7 +283,7 @@ static int hookSeen(void) {
 #pragma mark - entry
 
 void UInstallPrivacy(void) {
-    if (UPref(@"priv.typing")) ULOG(@"priv: typing hooked (%d of 2)", hookTyping());
-    if (UPref(@"priv.online")) ULOG(@"priv: online hooked (%d of 2)", hookOnline());
+    if (UPref(@"priv.typing")) { ULOG(@"priv: typing hooked (%d of 2)", hookTyping()); hookTypingDiag(); }
+    if (UPref(@"priv.online")) { ULOG(@"priv: online hooked (%d of 2)", hookOnline()); hookOnlineDiag(); }
     if (UPref(@"priv.seen")) ULOG(@"priv: seen hooked (%d of 2)", hookSeen());
 }
