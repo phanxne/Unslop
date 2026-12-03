@@ -157,7 +157,13 @@ static void hookTypingDiag(void) {
 // Viber shows you online while the app tells the server it is in the foreground.
 // These hooks always report background mode (1) instead of foreground (0), at
 // registration and on every app state change. The connection itself is untouched.
-static IMP oAppMode, oRegister;
+//
+// App state changes reach the network library through the Swift wrapper
+// SafePhoneLibDirector, which forwards to the inner director when it is ready and
+// queues the call otherwise. On a cold launch the foreground report goes through the
+// queued path and never reaches -[PhoneLibDirectorImpl handleAppModeChangedWithBackground:],
+// so the wrapper is the hook that matters; the inner hook stays as a second line.
+static IMP oSafeAppMode, oAppMode, oRegister;
 
 typedef unsigned long long (*RegisterFn)(id, SEL,
     id, id, id, id, id, id, id, id, id, id,        // delegates, UDID, push tokens, device key
@@ -169,6 +175,15 @@ typedef unsigned long long (*RegisterFn)(id, SEL,
 
 static int hookOnline(void) {
     int n = 0;
+    n += hook(@"_TtC13ViberVoiceLib20SafePhoneLibDirector", @"handleAppModeChangedWithBackground:", "v24@0:8Q16",
+              &oSafeAppMode, ^(id me, unsigned long long mode) {
+        // state 1 = forwarded to the inner director now, otherwise queued until it is ready.
+        diag(@"online", @"safeDirector handleAppModeChanged mode=%llu state=%lld", mode,
+             numProp(me, @"libDirectorState"));
+        if (mode == 0) blocked(@"online");
+        ((void (*)(id, SEL, unsigned long long))oSafeAppMode)(me,
+            NSSelectorFromString(@"handleAppModeChangedWithBackground:"), 1);
+    });
     n += hook(@"PhoneLibDirectorImpl", @"handleAppModeChangedWithBackground:", "v24@0:8Q16", &oAppMode,
               ^(id me, unsigned long long mode) {
         diag(@"online", @"director handleAppModeChanged mode=%llu", mode);
@@ -205,17 +220,9 @@ static int hookOnline(void) {
 
 // Temporary pass-through diagnostics around the app-mode path, to find which call the
 // client actually makes on launch and on background/foreground in this Viber version.
-static IMP oSafeAppMode, oInBg, oConnect, oDisconnect, oConnectivity, oTestConn;
+static IMP oInBg, oConnect, oDisconnect, oConnectivity, oTestConn;
 
 static void hookOnlineDiag(void) {
-    hook(@"_TtC13ViberVoiceLib20SafePhoneLibDirector", @"handleAppModeChangedWithBackground:", "v24@0:8Q16",
-         &oSafeAppMode, ^(id me, unsigned long long mode) {
-        // state 1 = forwarded to the inner director now, otherwise queued until it is ready.
-        diag(@"online", @"safeDirector handleAppModeChanged mode=%llu state=%lld", mode,
-             numProp(me, @"libDirectorState"));
-        ((void (*)(id, SEL, unsigned long long))oSafeAppMode)(me,
-            NSSelectorFromString(@"handleAppModeChangedWithBackground:"), mode);
-    });
     hook(@"PhoneService", @"isInBackgroundForVoiceLibStart", "B16@0:8", &oInBg, ^BOOL(id me) {
         BOOL r = ((BOOL (*)(id, SEL))oInBg)(me, NSSelectorFromString(@"isInBackgroundForVoiceLibStart"));
         diag(@"online", @"phoneService isInBackgroundForVoiceLibStart=%d", r);
@@ -289,6 +296,6 @@ static int hookSeen(void) {
 
 void UInstallPrivacy(void) {
     if (UPref(@"priv.typing")) { ULOG(@"priv: typing hooked (%d of 2)", hookTyping()); hookTypingDiag(); }
-    if (UPref(@"priv.online")) { ULOG(@"priv: online hooked (%d of 2)", hookOnline()); hookOnlineDiag(); }
+    if (UPref(@"priv.online")) { ULOG(@"priv: online hooked (%d of 3)", hookOnline()); hookOnlineDiag(); }
     if (UPref(@"priv.seen")) ULOG(@"priv: seen hooked (%d of 2)", hookSeen());
 }
