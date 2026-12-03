@@ -80,16 +80,6 @@ static long long numProp(id o, NSString *name) {
     }
 }
 
-static id objProp(id o, NSString *name) {
-    SEL s = NSSelectorFromString(name);
-    Method m = o ? class_getInstanceMethod(object_getClass(o), s) : NULL;
-    if (!m || method_getNumberOfArguments(m) != 2) return nil;
-    char ret[16] = {0};
-    method_getReturnType(m, ret, sizeof ret);
-    if (ret[0] != '@') return nil;
-    return ((id (*)(id, SEL))objc_msgSend)(o, s);
-}
-
 #pragma mark - Don't send typing
 
 static IMP oTyping1, oTypingGroup;
@@ -101,55 +91,16 @@ static int hookTyping(void) {
     n += hook(@"PhoneLibDirectorImpl", @"handleUserIsTypingToNumber:active:chatType:activityType:",
               "B40@0:8@16B24Q28C36", &oTyping1,
               ^BOOL(id me, id number, BOOL active, unsigned long long chatType, unsigned char activity) {
-        diag(@"typing", @"director 1on1 active=%d chatType=%llu activity=%u", active, chatType, activity);
         blocked(@"typing");
         return YES;
     });
     n += hook(@"PhoneLibDirectorImpl", @"handleGroupUserIsTypingWithGroupID:active:activityType:",
               "B32@0:8Q16B24C28", &oTypingGroup,
               ^BOOL(id me, unsigned long long group, BOOL active, unsigned char activity) {
-        diag(@"typing", @"director group active=%d activity=%u", active, activity);
         blocked(@"typing");
         return YES;
     });
     return n;
-}
-
-// Temporary pass-through diagnostics for the layers above the blocking hooks, to see
-// where a chat stops before anything would be sent. The Viber chain is:
-// input field -> -[VIBConvDetailsActor userDidStartTyping] (skipped when Plus "hide
-// typing" is on or specialChatMode is 1 or 2) -> -sendUserActivityActive:activityType:
-// (1:1 for roleType 0x65/0x75, group for 0x66/0x67/0x6d/0x6e, nothing otherwise) ->
-// PhoneService -> PhoneLibDirectorImpl (blocked above).
-static IMP oDidStart, oActivity, oSvc1, oSvcGroup;
-
-static void hookTypingDiag(void) {
-    hook(@"VIBConvDetailsActor", @"userDidStartTyping", "v16@0:8", &oDidStart, ^(id me) {
-        id dc = objProp(objProp(me, @"viewController"), @"dataController");
-        diag(@"typing", @"userDidStartTyping role=0x%llx specialChatMode=%lld",
-             numProp(me, @"roleType"), numProp(dc, @"specialChatMode"));
-        ((void (*)(id, SEL))oDidStart)(me, NSSelectorFromString(@"userDidStartTyping"));
-    });
-    hook(@"VIBConvDetailsActor", @"sendUserActivityActive:activityType:", "v24@0:8B16C20", &oActivity,
-         ^(id me, BOOL active, unsigned char activity) {
-        diag(@"typing", @"sendUserActivity role=0x%llx active=%d activity=%u",
-             numProp(me, @"roleType"), active, activity);
-        ((void (*)(id, SEL, BOOL, unsigned char))oActivity)(me, NSSelectorFromString(@"sendUserActivityActive:activityType:"),
-                                                            active, activity);
-    });
-    hook(@"PhoneService", @"memberTypingToMember:isSecret:isDating:active:activityType:", "v40@0:8@16B24B28B32C36",
-         &oSvc1, ^(id me, id member, BOOL secret, BOOL dating, BOOL active, unsigned char activity) {
-        diag(@"typing", @"phoneService 1on1 active=%d", active);
-        ((void (*)(id, SEL, id, BOOL, BOOL, BOOL, unsigned char))oSvc1)(me,
-            NSSelectorFromString(@"memberTypingToMember:isSecret:isDating:active:activityType:"),
-            member, secret, dating, active, activity);
-    });
-    hook(@"PhoneService", @"userTypingToGroup:active:activityType:", "v32@0:8@16B24C28", &oSvcGroup,
-         ^(id me, id group, BOOL active, unsigned char activity) {
-        diag(@"typing", @"phoneService group active=%d", active);
-        ((void (*)(id, SEL, id, BOOL, unsigned char))oSvcGroup)(me,
-            NSSelectorFromString(@"userTypingToGroup:active:activityType:"), group, active, activity);
-    });
 }
 
 #pragma mark - Hide online status
@@ -295,7 +246,7 @@ static int hookSeen(void) {
 #pragma mark - entry
 
 void UInstallPrivacy(void) {
-    if (UPref(@"priv.typing")) { ULOG(@"priv: typing hooked (%d of 2)", hookTyping()); hookTypingDiag(); }
+    if (UPref(@"priv.typing")) { ULOG(@"priv: typing hooked (%d of 2)", hookTyping()); }
     if (UPref(@"priv.online")) { ULOG(@"priv: online hooked (%d of 3)", hookOnline()); hookOnlineDiag(); }
     if (UPref(@"priv.seen")) ULOG(@"priv: seen hooked (%d of 2)", hookSeen());
 }
