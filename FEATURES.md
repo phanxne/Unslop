@@ -13,7 +13,7 @@ Status key:
 - **Broken**: built, but does not work right now.
 - **Planned**: not built yet. The name is the one it will get in settings.
 
-Last updated: 2026-11-30
+Last updated: 2026-12-03
 
 ## Clean up
 
@@ -50,7 +50,7 @@ Last updated: 2026-11-30
 | Name | Status | Notes |
 |---|---|---|
 | Don't send typing | Untested | Drops outgoing typing and voice/video recording events, 1:1 and groups, at the last step before Viber's network library. Incoming indicators are unchanged. This is the same thing Viber Plus "Hide typing" does, which is client-side only. Hooks install on a signed-in device; no blocked event seen yet (bot chats do not get typing events). |
-| Hide online status | Broken | Always tells the server the app is in the background (Viber shows you online only while the app reports foreground), at sign-in and on every app state change. The connection is not touched. Last seen can still update when you connect or disconnect; Viber Plus "Invisible mode" is a server setting tied to the subscription and is not used. Needs a second account to confirm the effect, and a check that messages still arrive live while the app is open. On a signed-in device the hooks install but are never called, at launch or on background/foreground, so Viber reports presence another way. Being reworked. |
+| Hide online status | Untested | Always tells the server the app is in the background (Viber shows you online only while the app reports foreground). Hooks the Swift wrapper SafePhoneLibDirector, which every app state change goes through (on a cold launch the foreground report takes its queued path and never reaches the inner director), plus the inner director and sign-in as a second line. The connection is not touched. Last seen can still update when you connect or disconnect; Viber Plus "Invisible mode" is a server setting tied to the subscription and is not used. Needs a second account to confirm the effect, and a check that messages still arrive live while the app is open. Temporary `priv: online diag` log lines are still on. |
 | Don't send seen | Partial | Blocks the read sync Viber sends when you read a 1:1 or group chat, which is what shows "Seen" to the sender. Chats still show as read on this device. Side effect: your other devices (desktop, tablet) do not learn that a chat was read. Not covered: business chat previews, seen events for disappearing media. Verified on a signed-in device from logs: opening a chat with unread messages blocked the read sync. Not yet confirmed from the sender's side. |
 | Delete without trace | Planned | Viber Plus feature. Deleting a message sends a "silent" flag so no "message deleted" notice is shown. The flag is set by the client; whether the server accepts it without Plus must be checked in a test chat first. |
 | Leave groups silently | Planned | Viber Plus feature. Leaving a group sends a "silent" flag. Same server check as above. |
