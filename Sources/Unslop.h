@@ -40,6 +40,8 @@ void UApplyPendingRestore(void);                   // call first thing at launch
 // Tab bar (Tabs.m): blocked tabs, settings button, "Edit tab bar…" screen.
 void UInstallTabs(void);
 UIViewController *UTabEditorController(void);
+UIViewController *UAppIconController(void);
+UIImage *UKeepImageColors(UIImage *img);   // never recolored by System accent
 
 // Clean up hides (Hide.m), confirmations (Confirm.m), privacy (Privacy.m).
 void UInstallHide(void);

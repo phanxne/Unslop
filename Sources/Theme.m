@@ -128,8 +128,16 @@ static UIColor *bluedColor(UIColor *c) {
     return [UIColor colorWithRed:r green:g blue:b alpha:a];
 }
 
+static const void *kKeepColorsKey = &kKeepColorsKey;
+
+// Images shown as themselves (app icon previews) are never recolored.
+UIImage *UKeepImageColors(UIImage *img) {
+    if (img) objc_setAssociatedObject(img, kKeepColorsKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return img;
+}
+
 static UIImage *bluedImage(UIImage *img) {
-    if (!img || img.isSymbolImage || img.renderingMode == UIImageRenderingModeAlwaysTemplate || !img.CGImage) return img;
+    if (!img || objc_getAssociatedObject(img, kKeepColorsKey) || img.isSymbolImage || img.renderingMode == UIImageRenderingModeAlwaysTemplate || !img.CGImage) return img;
     static NSMapTable<UIImage *, UIImage *> *cache;
     static dispatch_once_t once;
     dispatch_once(&once, ^{ cache = [NSMapTable weakToStrongObjectsMapTable]; });

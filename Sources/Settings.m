@@ -52,7 +52,8 @@ static NSDictionary *tog(NSString *t, NSString *d, NSString *k) { return @{@"tit
             sec(@"Appearance", @"Uses system colors, fonts and bars so Viber follows Light, Dark and Dynamic Type.", @[
                 tog(@"Native look", @"System bars and chat list styling", @"theme.native"),
                 tog(@"Native chat", @"Flat system-style bubbles, rounded input field", @"theme.chat"),
-                tog(@"System accent", @"Replace Viber purple with system blue", @"theme.tint")]),
+                tog(@"System accent", @"Replace Viber purple with system blue", @"theme.tint"),
+                @{@"title": @"App icon…", @"action": @"appicon"}]),
             sec(@"Chats", @"A re-signed Viber cannot use Viber's iCloud backup. Save a backup file to Files, iCloud Drive or AirDrop, and restore it after a reinstall. Restore works on the same phone and Apple ID.", @[
                 @{@"title": @"Back up chats…", @"action": @"backup"},
                 @{@"title": @"Restore chats…", @"action": @"restore"}]),
@@ -107,7 +108,7 @@ static NSDictionary *tog(NSString *t, NSString *d, NSString *k) { return @{@"tit
     } else if ([action isEqual:@"backup"] || [action isEqual:@"restore"] ||
                [action isEqual:@"export"] || [action isEqual:@"import"]) {
         cfg.textProperties.color = self.view.tintColor;
-    } else if ([action isEqual:@"edittabs"]) {
+    } else if ([action isEqual:@"edittabs"] || [action isEqual:@"appicon"]) {
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     } else if ([action isEqual:@"source"]) {
         cfg.textProperties.color = self.view.tintColor;
@@ -131,6 +132,8 @@ static NSDictionary *tog(NSString *t, NSString *d, NSString *k) { return @{@"tit
         [self presentViewController:p animated:YES completion:nil];
     } else if ([action isEqual:@"edittabs"]) {
         [self.navigationController pushViewController:UTabEditorController() animated:YES];
+    } else if ([action isEqual:@"appicon"]) {
+        [self.navigationController pushViewController:UAppIconController() animated:YES];
     } else if ([action isEqual:@"export"]) {
         UExportSettings(self);
     } else if ([action isEqual:@"import"]) {
