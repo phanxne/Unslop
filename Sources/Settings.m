@@ -49,6 +49,10 @@ static NSDictionary *tog(NSString *t, NSString *d, NSString *k) { return @{@"tit
                 tog(@"Don't send typing", @"Others don't see you typing", @"priv.typing"),
                 tog(@"Hide online status", @"Others don't see you online or your last seen", @"priv.online"),
                 tog(@"Don't send seen", @"Read messages without seen receipts", @"priv.seen")]),
+            sec(@"Messages", @"Kept on this phone only. Nothing is sent.", @[
+                tog(@"Keep deleted messages", @"Messages others delete stay, marked as deleted", @"keep.deleted"),
+                tog(@"Keep edit history", @"See earlier versions of edited messages", @"keep.edits"),
+                tog(@"Keep disappearing messages", @"Timed messages stay on this phone", @"keep.disappearing")]),
             sec(@"Appearance", @"Uses system colors, fonts and bars so Viber follows Light, Dark and Dynamic Type.", @[
                 tog(@"Native look", @"System bars and chat list styling", @"theme.native"),
                 tog(@"Native chat", @"Flat system-style bubbles, rounded input field", @"theme.chat"),

@@ -134,6 +134,7 @@ static void installAll(void) {
         UInstallHide();
         UInstallConfirm();
         UInstallPrivacy();
+        UInstallHistory();
         UInstallTheme();
     });
 }

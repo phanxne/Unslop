@@ -13,7 +13,8 @@ void UPrefsRegister(void) {
                           @"hide.esim", @"hide.business", @"skipprofile", @"confirm.send"])
         d[K(k)] = @YES;
     for (NSString *k in @[@"confirm.call", @"confirm.video", @"confirm.react",
-                          @"priv.typing", @"priv.online", @"priv.seen"])
+                          @"priv.typing", @"priv.online", @"priv.seen",
+                          @"keep.deleted", @"keep.edits", @"keep.disappearing"])
         d[K(k)] = @NO;
     [NSUserDefaults.standardUserDefaults registerDefaults:d];
     // Companion mode is launch-argument only now (see Companion.m); drop any

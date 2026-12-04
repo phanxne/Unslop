@@ -10,7 +10,7 @@ $(OUT): $(SRC) Sources/Unslop.h
 	@mkdir -p build
 	xcrun -sdk iphoneos clang -arch arm64 -dynamiclib -fobjc-arc -Wall \
 	  -miphoneos-version-min=$(MIN_IOS) -isysroot $(SDK) \
-	  -framework Foundation -framework UIKit -framework CoreGraphics -framework UniformTypeIdentifiers -lsqlite3 \
+	  -framework Foundation -framework UIKit -framework CoreGraphics -framework UniformTypeIdentifiers -framework CoreData -lsqlite3 \
 	  -install_name @rpath/Unslop.dylib -o $@ $(SRC)
 	@command -v ldid >/dev/null && ldid -S $@ || true
 
@@ -47,7 +47,7 @@ preview:
 	@mkdir -p build/Preview.app
 	xcrun -sdk iphonesimulator clang -arch arm64 -fobjc-arc -mios-simulator-version-min=16.4 \
 	  -isysroot $(shell xcrun --sdk iphonesimulator --show-sdk-path) -ISources \
-	  -framework UIKit -framework Foundation -framework CoreGraphics -framework UniformTypeIdentifiers -o build/Preview.app/Preview \
+	  -framework UIKit -framework Foundation -framework CoreGraphics -framework UniformTypeIdentifiers -framework CoreData -o build/Preview.app/Preview \
 	  Tools/Preview/main.m Sources/*.m
 	@printf '%s' '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>Preview</string><key>CFBundleIdentifier</key><string>dev.unslop.preview</string><key>CFBundlePackageType</key><string>APPL</string><key>UILaunchScreen</key><dict/></dict></plist>' > build/Preview.app/Info.plist
 	codesign -s - --force build/Preview.app
@@ -61,7 +61,7 @@ test-backup:
 	@mkdir -p build/BackupTest.app
 	xcrun -sdk iphonesimulator clang -arch arm64 -fobjc-arc -mios-simulator-version-min=16.4 \
 	  -isysroot $(shell xcrun --sdk iphonesimulator --show-sdk-path) -ISources \
-	  -framework UIKit -framework Foundation -framework CoreGraphics -framework UniformTypeIdentifiers -lsqlite3 \
+	  -framework UIKit -framework Foundation -framework CoreGraphics -framework UniformTypeIdentifiers -framework CoreData -lsqlite3 \
 	  -o build/BackupTest.app/BackupTest Tools/BackupTest/main.m Sources/*.m
 	@printf '%s' '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>BackupTest</string><key>CFBundleIdentifier</key><string>dev.unslop.backuptest</string><key>CFBundlePackageType</key><string>APPL</string><key>UILaunchScreen</key><dict/></dict></plist>' > build/BackupTest.app/Info.plist
 	codesign -s - --force build/BackupTest.app

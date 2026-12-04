@@ -46,6 +46,9 @@ void UInstallHide(void);
 void UInstallConfirm(void);
 void UInstallPrivacy(void);
 
+// Keep deleted messages, edit history and disappearing messages (History.m).
+void UInstallHistory(void);
+
 // Export settings… / Import settings… (PrefsIO.m).
 void UExportSettings(UIViewController *from);
 void UImportSettings(UIViewController *from);
