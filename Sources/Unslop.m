@@ -139,6 +139,7 @@ static void installAll(void) {
         UInstallHide();
         UInstallPrivacy();                // before Confirm: confirmations wrap its send hooks
         UInstallConfirm();
+        UInstallHistory();
         UInstallTheme();
     });
 }

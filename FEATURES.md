@@ -67,6 +67,16 @@ Last updated: 2026-12-04
 | Leave groups silently | Planned | Viber Plus feature. Leaving a group sends a "silent" flag. Same server check as above. |
 | Edit without trace | Planned | Viber Plus feature. Edits a message without the "edited" label. Needs recon of how the flag is sent and whether the server accepts it without Plus. |
 
+## Messages
+
+Kept on this phone only (`Library/Application Support/Unslop/History.plist`, included in chat backups). Nothing is sent, resent or acknowledged differently.
+
+| Name | Status | Notes |
+|---|---|---|
+| Keep deleted messages | Untested | When a contact or group member deletes a message for everyone, the incoming delete event is noted, and Viber's step that applies it to the local database is told the message does not exist, so it changes nothing. The message stays, with "🗑 Deleted" before the time in its bubble. Only messages you received are kept; your own messages and your own deletions behave normally. Viber still acknowledges the delete to the server as usual. Tied to Viber 29.6.0: the apply step is matched by its exact code location and the feature turns itself off (logged as missing) on any other build. Not covered: communities and channels. Not yet verified on a device: that the message stays and the marker shows (it may need the chat to be reopened). |
+| Keep edit history | Untested | Before Viber replaces the text of a received message with an edited one, the earlier text is saved. Long-press the message and choose "Edit history" to see earlier versions with times. Edits of your own messages are not recorded. Not yet verified on a device: that edits are recorded and the menu item appears and opens. |
+| Keep disappearing messages | Untested | Viber deletes expired timed messages after looking up messages whose timer has passed. That lookup leaves out received messages, so they stay, with "⏱ Expired" before the time in their bubble. Your own timed messages still disappear. Not covered: secret chats. Not yet verified on a device: that expired messages stay visible in the chat (Viber's bubble may still hide them) and the marker shows. |
+
 ## Appearance
 
 | Name | Status | Notes |

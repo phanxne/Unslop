@@ -15,7 +15,8 @@ void UPrefsRegister(void) {
                           @"hide.esim", @"hide.business", @"skipprofile", @"confirm.send"])
         d[K(k)] = @YES;
     for (NSString *k in @[@"confirm.call", @"confirm.video", @"confirm.react",
-                          @"priv.typing", @"priv.online", @"priv.seen"])
+                          @"priv.typing", @"priv.online", @"priv.seen",
+                          @"keep.deleted", @"keep.edits", @"keep.disappearing"])
         d[K(k)] = @NO;
     d[K(@"priv.seen.onreply")] = @YES;
     [NSUserDefaults.standardUserDefaults registerDefaults:d];

@@ -54,6 +54,9 @@ void UInstallConfirm(void);
 void UInstallPrivacy(void);
 UIViewController *USeenExceptionsController(void);   // "Seen exceptions…" screen (Privacy.m)
 
+// Keep deleted messages, edit history and disappearing messages (History.m).
+void UInstallHistory(void);
+
 // Export settings… / Import settings… (PrefsIO.m).
 void UExportSettings(UIViewController *from);
 void UImportSettings(UIViewController *from);
