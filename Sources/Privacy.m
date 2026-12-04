@@ -766,8 +766,8 @@ static int hookChatInfo(void) {
 
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
     if (s == 0) return @"Used while Don't send seen is on.";
-    return @"Used while Don't send seen is off. To add a chat, open it, tap its name at the top and use "
-           "the switch at the bottom of the chat info screen.";
+    return @"Used while Don't send seen is off. To add a chat, open it, tap its name at the top, choose "
+           "Chat Info & Settings and use the switch at the bottom.";
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
