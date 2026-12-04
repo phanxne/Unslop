@@ -132,8 +132,8 @@ static void installAll(void) {
         if (UPref(@"promos")) hookPromos();
         if (UPref(@"typing")) hookTyping();
         UInstallHide();
+        UInstallPrivacy();                // before Confirm: confirmations wrap its send hooks
         UInstallConfirm();
-        UInstallPrivacy();
         UInstallTheme();
     });
 }

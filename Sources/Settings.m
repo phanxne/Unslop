@@ -48,7 +48,9 @@ static NSDictionary *tog(NSString *t, NSString *d, NSString *k) { return @{@"tit
             sec(@"Privacy", @"Changes what your contacts see. Your own app still shows everything.", @[
                 tog(@"Don't send typing", @"Others don't see you typing", @"priv.typing"),
                 tog(@"Hide online status", @"Others don't see you online or your last seen", @"priv.online"),
-                tog(@"Don't send seen", @"Read messages without seen receipts", @"priv.seen")]),
+                tog(@"Don't send seen", @"Read messages without seen receipts", @"priv.seen"),
+                tog(@"Send seen when I reply", @"Mark a chat seen when you send or react in it", @"priv.seen.onreply"),
+                @{@"title": @"Seen exceptions…", @"action": @"seenexceptions"}]),
             sec(@"Appearance", @"Uses system colors, fonts and bars so Viber follows Light, Dark and Dynamic Type.", @[
                 tog(@"Native look", @"System bars and chat list styling", @"theme.native"),
                 tog(@"Native chat", @"Flat system-style bubbles, rounded input field", @"theme.chat"),
@@ -108,7 +110,7 @@ static NSDictionary *tog(NSString *t, NSString *d, NSString *k) { return @{@"tit
     } else if ([action isEqual:@"backup"] || [action isEqual:@"restore"] ||
                [action isEqual:@"export"] || [action isEqual:@"import"]) {
         cfg.textProperties.color = self.view.tintColor;
-    } else if ([action isEqual:@"edittabs"] || [action isEqual:@"appicon"]) {
+    } else if ([action isEqual:@"edittabs"] || [action isEqual:@"appicon"] || [action isEqual:@"seenexceptions"]) {
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     } else if ([action isEqual:@"source"]) {
         cfg.textProperties.color = self.view.tintColor;
@@ -134,6 +136,8 @@ static NSDictionary *tog(NSString *t, NSString *d, NSString *k) { return @{@"tit
         [self.navigationController pushViewController:UTabEditorController() animated:YES];
     } else if ([action isEqual:@"appicon"]) {
         [self.navigationController pushViewController:UAppIconController() animated:YES];
+    } else if ([action isEqual:@"seenexceptions"]) {
+        [self.navigationController pushViewController:USeenExceptionsController() animated:YES];
     } else if ([action isEqual:@"export"]) {
         UExportSettings(self);
     } else if ([action isEqual:@"import"]) {
