@@ -158,6 +158,8 @@ static NSDictionary *readSettingsFile(NSURL *url, NSUInteger *ignored, NSString 
         [settings enumerateKeysAndObjectsUsingBlock:^(NSString *k, id v, BOOL *stop) { [d setObject:v forKey:k]; }];
         ULOG(@"settings imported, %lu keys", (unsigned long)settings.count);
         [[UINotificationFeedbackGenerator new] notificationOccurred:UINotificationFeedbackTypeSuccess];
+        // Show the imported values on the settings screen that is still open.
+        if ([from isKindOfClass:UITableViewController.class]) [((UITableViewController *)from).tableView reloadData];
         UIAlertController *q = [UIAlertController alertControllerWithTitle:@"Settings imported"
             message:@"They apply the next time Viber opens. Quit Viber now?"
             preferredStyle:UIAlertControllerStyleAlert];

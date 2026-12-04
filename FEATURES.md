@@ -13,7 +13,7 @@ Status key:
 - **Broken**: built, but does not work right now.
 - **Planned**: not built yet. The name is the one it will get in settings.
 
-Last updated: 2026-12-03
+Last updated: 2026-12-04
 
 ## Clean up
 
@@ -22,10 +22,10 @@ Last updated: 2026-12-03
 | Remove ads | Works | Chat list ad managers and ad feature flags are off. The More tab ad manager never loads an ad, so the sponsored More row is gone. The ad / Viber Out slot above the Calls / Contacts list and the space Viber reserves for it are removed. Verified on a signed-in device. |
 | Remove promos | Partial | Remote banners and the ChatGPT login footer are hidden. Verified on a signed-in device: no AI bot card at the top of Chats ("Your News"), no "Your News" row on the More screen, Braze marketing banners are never loaded and their slot collapses. The Sticker Market row on the More screen is collapsed with its section (verified). Not yet verified: Braze in-app pop-ups are dropped before they are shown. |
 | Hide typing indicators | Untested | Hides *incoming* typing and recording indicators only. |
-| Hide ChatGPT | Partial | Verified on a signed-in device: no ChatGPT chat in Chats (pinned or suggested, matched by its name), no "ChatGPT is now in Viber" launch screen, no ChatGPT rows on the More screen, no "Make the most of ChatGPT in Viber" card at the top of More (a Braze banner, never loaded, slot collapsed). Not yet verified: the search entry point and "Ask ChatGPT" banner and button, the tab variant of the launch screen, the campaign that opens the ChatGPT chat, the "Connect ChatGPT" footer. The tab itself is dropped by the tab bar code. |
-| Hide Viber Dating | Partial | Dating availability checks answer no, and the heart button view and More row are also hidden directly. Verified on a signed-in device: no More row, no heart button in the Chats top bar. Not yet verified: the "Viber Dating is here!" pop-up at launch (dropped if it is a Braze in-app message that mentions Dating; dating splash, intro, pop-up and promo screens are never presented), Chats empty state item and dating badges. The tab itself is dropped by the tab bar code. |
+| Hide ChatGPT | Partial | Verified on a signed-in device: no ChatGPT chat in Chats (pinned or suggested, matched by its name), no "ChatGPT is now in Viber" launch screen, no ChatGPT rows on the More screen, no "Make the most of ChatGPT in Viber" card at the top of More (a Braze banner, never loaded, slot collapsed). Not yet verified: the search entry point and "Ask ChatGPT" banner and button, the tab variant of the launch screen, the campaign that opens the ChatGPT chat, the "Connect ChatGPT" footer. The tab itself is dropped by the tab bar code. Still shows: the ChatGPT row in Viber's Settings screen. ||
+| Hide Viber Dating | Partial | Dating availability checks answer no, and the heart button view and More row are also hidden directly. Verified on a signed-in device: no More row, no heart button in the Chats top bar. Not yet verified: the "Viber Dating is here!" pop-up at launch (dropped if it is a Braze in-app message that mentions Dating; dating splash, intro, pop-up and promo screens are never presented), Chats empty state item and dating badges. The tab itself is dropped by the tab bar code. Still shows: the Viber Dating row in Viber's Settings screen. ||
 | Hide Viber Out | Partial | Verified on a signed-in device: no More screen row, the banner box above the Calls / Contacts list is hidden. The empty space left by that box is removed too (verified). The "Viber Out Credit / Buy Credit" header on the Contacts screen is gone (verified). Not yet verified: the free-call campaign item in Chats, Viber Out rows in Calls and contacts, and the keypad promo. |
-| Hide Viber Plus | Partial | Verified on a signed-in device: no More row, no Caller ID row, no Viber Plus offer screen at launch. Not yet verified: the sticker market promo banner is hidden. |
+| Hide Viber Plus | Partial | Verified on a signed-in device: no More row, no Caller ID row, no Viber Plus offer screen at launch. Not yet verified: the sticker market promo banner is hidden. Still shows: the Viber Plus row in Viber's Settings screen. ||
 | Hide Viber eSIM | Works | eSIM availability answers no, so the More screen is built without the row. The row is also collapsed if it still appears. |
 | Hide Business Account | Works | Collapses the business account rows (create and manage) on the More screen. |
 | Skip profile prompt | Partial | Viber's launch sequence is told not to show the "Profile info / Enter your details" screen (no prompt at launch, verified on a signed-in device). Nothing is filled in or sent and profile data is unchanged. Not yet verified for the screen right after a fresh sign-in. |
@@ -34,7 +34,7 @@ Last updated: 2026-12-03
 
 | Name | Status | Notes |
 |---|---|---|
-| Edit tab bar… | Partial | Reorder, remove, add, rename, re-icon (SF Symbols picker), start tab, hide tab labels, reset; applies live when leaving the editor. Chats and More cannot be removed; up to 5 tabs. Viber's own tabs can be re-added; extra tabs: Contacts (Viber's contacts list in its own tab), Viber Settings and My Notes (shortcut tabs that open the screen where Viber shows it). ChatGPT and Dating stay out while Hide ChatGPT / Hide Viber Dating is on. The old per-tab switches seed the first layout. Verified on a signed-in device: the editor, adding Contacts (applied live, the tab works, kept after relaunch), ChatGPT left out while Hide ChatGPT is on. Not yet verified on a device: reorder, rename, icons, start tab, hidden labels, the shortcut tabs, reset. |
+| Edit tab bar… | Works | Reorder, remove, add, rename, re-icon (SF Symbols picker), start tab, hide tab labels, reset; applies live when leaving the editor. Chats and More cannot be removed; up to 5 tabs. Viber's own tabs can be re-added; extra tabs: Contacts (Viber's contacts list in its own tab), Viber Settings and My Notes (shortcut tabs that open the screen on the More tab). ChatGPT and Dating stay out while Hide ChatGPT / Hide Viber Dating is on. The old per-tab switches seed the first layout. Start tab Automatic reopens the tab used last, by tab rather than by position, so it stays right after a reorder. Verified on a signed-in device: reorder, rename, icon, hidden labels, start tab, Automatic, adding and removing tabs (Contacts, My Notes, Viber Settings shortcuts open their screens), reset back to Viber's order, names and icons, all kept after relaunch. |
 
 ## Confirmations
 
@@ -78,8 +78,8 @@ Last updated: 2026-12-03
 
 | Name | Status | Notes |
 |---|---|---|
-| Export settings… | Untested | Simulator only: saves every Unslop switch and the tab bar layout to `Unslop Settings.json` and opens the share sheet. Leaves out companion mode, touch lock and backup state. |
-| Import settings… | Untested | Simulator only: picks a JSON file, checks format, version, known keys and types, asks "Import settings?" with a count, writes them and offers to quit Viber. Unknown or excluded keys are skipped. |
+| Export settings… | Works | Saves every Unslop switch and the tab bar layout to `Unslop Settings.json` and opens the share sheet. Leaves out companion mode, touch lock and backup state. Verified on a signed-in device: saved to Files. |
+| Import settings… | Works | Picks a JSON file, checks format, version, known keys and types, asks "Import settings?" with a count, writes them, refreshes the settings screen and offers to quit Viber. Unknown or excluded keys are skipped. Verified on a signed-in device: a changed switch came back from the exported file. |
 
 ## Other buttons
 

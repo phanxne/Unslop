@@ -356,7 +356,19 @@ static BOOL runShortcut(NSString *tid, UITabBarController *tbc) {
     } else if ([tid isEqual:@"x.notes"]) {
         SEL rs = NSSelectorFromString(@"moreRouter"), ns = NSSelectorFromString(@"openMyNotesConversationThroughURLScheme");
         id r = [ui respondsToSelector:rs] ? ((id (*)(id, SEL))objc_msgSend)(ui, rs) : nil;
-        if ([r respondsToSelector:ns]) { ((void (*)(id, SEL))objc_msgSend)(r, ns); ok = YES; }
+        if ([r respondsToSelector:ns]) {
+            // The More router pushes My Notes onto the More tab, so show that tab first.
+            NSUInteger more = NSNotFound;
+            for (NSUInteger k = 0; k < tbc.viewControllers.count; k++)
+                if ([tabID(tbc.viewControllers[k]) isEqual:@"more"]) { more = k; break; }
+            if (more != NSNotFound && tbc.selectedIndex != more) {
+                SEL s = NSSelectorFromString(@"setSelectedTabIndex:completion:");
+                if ([ui respondsToSelector:s]) ((void (*)(id, SEL, long long, id))objc_msgSend)(ui, s, (long long)more, nil);
+                else tbc.selectedIndex = more;
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{ ((void (*)(id, SEL))objc_msgSend)(r, ns); });
+            ok = YES;
+        }
     }
     ULOG(@"tabs: shortcut %@ %@", tid, ok ? @"opened" : @"unavailable");
     return ok;
@@ -422,6 +434,14 @@ static UIViewController *extraVC(NSString *tid) {
 }
 
 // Selecting a shortcut tab runs it instead of switching tabs. Viber's tab bar delegate
+// The tab the user last picked, by ID. Viber restores its last tab by position, which
+// points at the wrong tab once the order is changed, so Automatic restores it by ID.
+static BOOL gUserPicked;
+static void UTabsUserPicked(NSString *t) {
+    gUserPicked = YES;
+    if (t.length) [NSUserDefaults.standardUserDefaults setObject:t forKey:TK(@"last")];
+}
+
 // (VIBUIManager) implements tabBarController:shouldSelectViewController:, so wrap that.
 static void hookDelegate(UITabBarController *tbc) {
     static NSMutableSet *done;
@@ -436,7 +456,9 @@ static void hookDelegate(UITabBarController *tbc) {
     BOOL (*orig)(id, SEL, id, id) = m ? (void *)method_getImplementation(m) : NULL;
     class_replaceMethod(k, sel, imp_implementationWithBlock(^BOOL(id me, UITabBarController *t, UIViewController *v) {
         if ([v isKindOfClass:UShortcutTab.class]) { runShortcut(((UShortcutTab *)v).tabID, t); return NO; }
-        return orig ? orig(me, sel, t, v) : YES;
+        BOOL ok = orig ? orig(me, sel, t, v) : YES;
+        if (ok) UTabsUserPicked(tabID(v));
+        return ok;
     }), m ? method_getTypeEncoding(m) : "B@:@@");
 }
 
@@ -452,6 +474,31 @@ static BOOL gStartDone;
 
 static BOOL isMainTabBar(UITabBarController *t) {
     return [NSStringFromClass(t.class) containsString:@"RotatableTabBarController"];
+}
+
+static void selectStartTab(NSString *start, int attempt, int stable) {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        UITabBarController *t = gTabBar;
+        if (!t || gUserPicked) return;
+        NSUInteger i = NSNotFound;
+        for (NSUInteger k = 0; k < t.viewControllers.count; k++)
+            if ([tabID(t.viewControllers[k]) isEqual:start]) { i = k; break; }
+        BOOL busy = i == NSNotFound || t.presentedViewController;
+        UIViewController *cur = t.selectedViewController;
+        if ([cur isKindOfClass:UINavigationController.class] && ((UINavigationController *)cur).viewControllers.count > 1)
+            busy = YES;
+        BOOL there = !busy && t.selectedIndex == i;
+        if (!busy && !there) {
+            id ui = t.delegate;
+            SEL s = NSSelectorFromString(@"setSelectedTabIndex:completion:");
+            if ([ui respondsToSelector:s]) ((void (*)(id, SEL, long long, id))objc_msgSend)(ui, s, (long long)i, nil);
+            else t.selectedIndex = i;
+            ULOG(@"tabs: start tab %@ (attempt %d)", start, attempt);
+        }
+        // Stop once it has stayed put for about a second, or after about 5 seconds.
+        int st = there ? stable + 1 : 0;
+        if (attempt < 12 && st < 3) selectStartTab(start, attempt + 1, st);
+    });
 }
 
 static NSArray *applyLayout(UITabBarController *tbc, NSArray<UIViewController *> *vcs) {
@@ -473,7 +520,16 @@ static NSArray *applyLayout(UITabBarController *tbc, NSArray<UIViewController *>
             gViberTitles[t] = title;
         }
     }
-    gLiveIDs = [ids copy];
+    // Viber later re-sends its tabs in the order we gave it, so keep the order Viber
+    // first used as "Viber's order" (for Reset and for new tabs) and only add new IDs.
+    if (gLiveIDs) {
+        NSMutableArray *keep = [NSMutableArray array];
+        for (NSString *t in gLiveIDs) if ([ids containsObject:t]) [keep addObject:t];
+        for (NSString *t in ids) if (![keep containsObject:t]) [keep addObject:t];
+        gLiveIDs = [keep copy];
+    } else {
+        gLiveIDs = [ids copy];
+    }
     gViberVCs = [viberOnly copy];
     gTabBar = tbc;
     ULOG(@"tabs: viber %@", [ids componentsJoinedByString:@","]);
@@ -481,8 +537,8 @@ static NSArray *applyLayout(UITabBarController *tbc, NSArray<UIViewController *>
         ULOG(@"tabs: Chats or More not recognised, keeping Viber's tabs");
         return viberOnly;
     }
-    ULayout *l = [ULayout loadWithViberIDs:ids];
-    NSArray *want = composeIDs(l, ids, ^BOOL(NSString *t) { return extraVC(t) != nil; });
+    ULayout *l = [ULayout loadWithViberIDs:gLiveIDs];
+    NSArray *want = composeIDs(l, gLiveIDs, ^BOOL(NSString *t) { return extraVC(t) != nil; });
     NSMutableArray *out = [NSMutableArray array];
     NSMutableArray *shown = [NSMutableArray array];
     for (NSString *t in want) {
@@ -497,24 +553,14 @@ static NSArray *applyLayout(UITabBarController *tbc, NSArray<UIViewController *>
     ULOG(@"tabs: layout %@ (%@)", [shown componentsJoinedByString:@","], l.saved ? @"saved" : @"default");
 
     if (!gFirstApply) gFirstApply = CFAbsoluteTimeGetCurrent();
-    NSString *start = l.start;
+    // Start tab, or on Automatic the tab used last. Viber selects its remembered tab by
+    // position a moment after launch, so keep selecting ours for a few seconds until it
+    // sticks, unless the user picks a tab first.
+    NSString *start = l.start.length ? l.start : [NSUserDefaults.standardUserDefaults stringForKey:TK(@"last")];
     if (!gStartDone && start.length && [shown containsObject:start] && KindOf(start) != UTabShortcut &&
         CFAbsoluteTimeGetCurrent() - gFirstApply < 10) {
         gStartDone = YES;
-        UIViewController *target = out[[shown indexOfObject:start]];
-        // After Viber restores its last opened tab; skipped once the user has moved on.
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            UITabBarController *t = gTabBar;
-            NSUInteger i = [t.viewControllers indexOfObject:target];
-            if (!t || i == NSNotFound || t.presentedViewController) return;
-            UIViewController *cur = t.selectedViewController;
-            if ([cur isKindOfClass:UINavigationController.class] && ((UINavigationController *)cur).viewControllers.count > 1) return;
-            id ui = t.delegate;
-            SEL s = NSSelectorFromString(@"setSelectedTabIndex:completion:");
-            if ([ui respondsToSelector:s]) ((void (*)(id, SEL, long long, id))objc_msgSend)(ui, s, (long long)i, nil);
-            else t.selectedIndex = i;
-            ULOG(@"tabs: start tab %@", start);
-        });
+        selectStartTab(start, 0, 0);
     }
     return out;
 }
@@ -542,6 +588,25 @@ void UInstallTabs(void) {
     if (!m) return;
     gOrigSet = (void *)method_getImplementation(m);
     hookTabItems();
+    // Remember the tab in use, by ID, for Automatic. Selections in the first seconds after
+    // launch are Viber restoring its tab by position, or ours, so they are not recorded.
+    SEL ss = @selector(setSelectedViewController:);
+    Method sm = class_getInstanceMethod(tb, ss);
+    if (sm) {
+        void (*origSel)(id, SEL, id) = (void *)method_getImplementation(sm);
+        class_replaceMethod(tb, ss, imp_implementationWithBlock(^(UITabBarController *s, UIViewController *v) {
+            origSel(s, ss, v);
+            if (isMainTabBar(s) && v && ![v isKindOfClass:UShortcutTab.class] && gFirstApply &&
+                CFAbsoluteTimeGetCurrent() - gFirstApply > 6)
+                [NSUserDefaults.standardUserDefaults setObject:tabID(v) forKey:TK(@"last")];
+        }), method_getTypeEncoding(sm));
+    }
+    [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationWillResignActiveNotification object:nil
+                                                     queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
+        UIViewController *v = gTabBar.selectedViewController;
+        if (v && ![v isKindOfClass:UShortcutTab.class])
+            [NSUserDefaults.standardUserDefaults setObject:tabID(v) forKey:TK(@"last")];
+    }];
     class_replaceMethod(tb, @selector(setViewControllers:animated:), imp_implementationWithBlock(
         ^(UITabBarController *s, NSArray<UIViewController *> *vcs, BOOL a) {
             BOOL main = isMainTabBar(s);
