@@ -778,6 +778,37 @@ static void hideDating(void) {
     ULOG(@"hide dating hooked (%d)", n);
 }
 
+// Swift stored properties are visible to the runtime as ivars; read them in place.
+static void *ivarPtr(id o, const char *name) {
+    Ivar iv = o ? class_getInstanceVariable(object_getClass(o), name) : NULL;
+    return iv ? (char *)(__bridge void *)o + ivar_getOffset(iv) : NULL;
+}
+
+// Calls screen contact rows: a contact who is not on Viber gets a green call button and
+// a "Viber Out call" subtitle, both for paid Viber Out calls. Hide the button and the
+// subtitle on those rows only; Viber users keep their free call and video buttons.
+static int hideViberOutCallButtons(void) {
+    Class box = Cls(@"ViberCalltacts.CallsTabCallButtonsContainer");
+    if (!box) return 0;
+    SEL ls = @selector(layoutSubviews);
+    void (*orig)(id, SEL) = (void *)Orig(box, ls);
+    return UReplace(box, ls, NO, ^(UIView *me) {
+        if (orig) orig(me, ls);
+        BOOL *viber = ivarPtr(me, "isViberUser");
+        if (!viber) return;
+        BOOL vo = !*viber;
+        if (me.hidden != vo) me.hidden = vo;
+        // The subtitle sits in the same contact view.
+        for (UIView *v = me.superview; v; v = v.superview) {
+            if (![NSStringFromClass(v.class) containsString:@"CallsTabContactView"]) continue;
+            void **p = ivarPtr(v, "$__lazy_storage_$_subtitleLabel");
+            UILabel *sub = p ? (__bridge UILabel *)*p : nil;
+            if ([sub isKindOfClass:UILabel.class] && sub.hidden != vo) sub.hidden = vo;
+            break;
+        }
+    }) ? 1 : 0;
+}
+
 static void hideViberOut(void) {
     Class s = Cls(@"Viber.ChatsListModuleSettingsImpl");
     int n = Force(s, @[@"viberOutFreeCampaignShouldShowChatItem"], NO);
@@ -800,6 +831,7 @@ static void hideViberOut(void) {
     n += UReplace(Cls(@"VIBContactsVOHeader"), @selector(height), YES, ^double(Class me) {
         return ((double (*)(id, SEL))objc_msgSend)(invite, @selector(height));
     }) ? 1 : 0;
+    n += hideViberOutCallButtons();
     ULOG(@"hide viber out hooked (%d)", n);
 }
 
