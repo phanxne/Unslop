@@ -111,7 +111,7 @@ int UHideViews(NSString *name, BOOL dismiss) {
 
 #pragma mark - Collapsed table rows
 
-typedef NS_ENUM(NSInteger, UTable) { UTableMore, UTableChats, UTableCalls };
+typedef NS_ENUM(NSInteger, UTable) { UTableMore, UTableChats, UTableCalls, UTableSettings };
 
 static const void *kRowFlag = &kRowFlag;    // on cells: hidden by Unslop
 static const void *kTableKey = &kTableKey;  // on table views: UHiddenRows
@@ -276,6 +276,35 @@ static BOOL hideMoreCell(UITableViewCell *c) {
     return NO;
 }
 
+// Viber's own Settings screen: the Viber Plus, Viber Dating and ChatGPT entries.
+static void collectLabels(UIView *v, NSMutableArray<NSString *> *out, int depth) {
+    if (depth > 8) return;
+    if ([v isKindOfClass:UILabel.class] && ((UILabel *)v).text.length) [out addObject:((UILabel *)v).text];
+    for (UIView *s in v.subviews) collectLabels(s, out, depth + 1);
+}
+
+static NSString *settingsTitleOf(UITableViewCell *c) {
+    NSString *t = titleOf(c);
+    if (t.length) return t;
+    id cfg = c.contentConfiguration;
+    if ([cfg isKindOfClass:UIListContentConfiguration.class] && ((UIListContentConfiguration *)cfg).text.length)
+        return ((UIListContentConfiguration *)cfg).text;
+    if (c.textLabel.text.length) return c.textLabel.text;
+    NSMutableArray *labels = [NSMutableArray array];
+    collectLabels(c.contentView, labels, 0);
+    return labels.firstObject ?: @"";
+}
+
+static BOOL hideSettingsCell(UITableViewCell *c) {
+    NSString *title = settingsTitleOf(c);
+    NSMutableString *img = [NSMutableString string];
+    collectImages(c.contentView, img, 0);
+    if (UPref(@"hide.plus") && ([title isEqualToString:@"Viber Plus"] || has(img, @"premium"))) return YES;
+    if (UPref(@"hide.dating") && ([title isEqualToString:@"Viber Dating"] || has(img, @"dating"))) return YES;
+    if (UPref(@"hide.chatgpt") && ([title isEqualToString:@"ChatGPT"] || has(img, @"chatgpt"))) return YES;
+    return NO;
+}
+
 static BOOL vmFlag(id vm, NSString *sel) {
     SEL s = NSSelectorFromString(sel);
     if (![vm respondsToSelector:s]) return NO;
@@ -312,6 +341,7 @@ static BOOL shouldHide(UTable kind, UITableViewCell *c) {
         case UTableMore: return hideMoreCell(c);
         case UTableChats: return hideChatsCell(c);
         case UTableCalls: return hideCallsCell(c);
+        case UTableSettings: return hideSettingsCell(c);
     }
     return NO;
 }
@@ -808,6 +838,8 @@ void UInstallHide(void) {
         ULOG(@"more rows hooked (%d)", hideRows(UTableMore, @"Viber.MoreScreenTableViewDataSource",
                                                 @"Viber.MoreScreenViewController", YES));
     }
+    if (UPref(@"hide.plus") || UPref(@"hide.dating") || UPref(@"hide.chatgpt"))
+        ULOG(@"settings rows hooked (%d)", hideRows(UTableSettings, @"Viber.SettingsRootVC", @"Viber.SettingsRootVC", YES));
     if (UPref(@"promos") || UPref(@"hide.chatgpt"))
         ULOG(@"braze banners hooked (%d)", hookBrazeBanners());
     if (UPref(@"promos") || UPref(@"hide.dating"))
