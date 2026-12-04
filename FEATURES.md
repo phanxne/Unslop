@@ -60,9 +60,9 @@ Last updated: 2026-12-04
 
 | Name | Status | Notes |
 |---|---|---|
-| Native look | Untested | System bars and chat list fonts and colors. |
-| Native chat | Untested | Flat system-style bubbles, rounded input field. |
-| System accent | Untested | System blue instead of Viber purple. |
+| Native look | Works | System bars and chat list fonts and colors. Verified on a signed-in device. |
+| Native chat | Works | Flat system-style bubbles, rounded input field. Verified on a signed-in device. |
+| System accent | Works | System blue instead of Viber purple. Viber's purples are built in code, so Unslop moves every color in Viber's purple range to blue as it is created (Viber's main purple lands on system blue, other shades keep their distance), recolors small icons whose purple is baked into the image, and hue-shifts the animated camera button on Chats. Large images such as illustrations and photos are left alone. Verified on a signed-in device: Chats (filters, badges, top buttons, tab bar), Calls, a chat, Unslop's settings. |
 | App icon… | Planned | Viber Plus "unique app icons". The alternate icons already ship inside Viber (AppIcon2 to AppIcon11), so Unslop can switch them itself. |
 
 ## Chats
