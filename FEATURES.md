@@ -15,6 +15,12 @@ Status key:
 
 Last updated: 2026-12-04
 
+## General
+
+| Name | Status | Notes |
+|---|---|---|
+| Unslop enabled | Untested | Master switch, on by default. Off: from the next launch Viber runs unchanged; only the settings button (and the development touch lock) is installed, so Unslop can be turned back on. The Siri stub and app group fallback still run, since a re-signed Viber cannot start without them. |
+
 ## Clean up
 
 | Name | Status | Notes |
@@ -28,6 +34,8 @@ Last updated: 2026-12-04
 | Hide Viber Plus | Partial | Verified on a signed-in device: no More row, no Caller ID row, no Viber Plus offer screen at launch. Not yet verified: the sticker market promo banner is hidden. Verified on a signed-in device: no Viber Plus row in Viber's Settings screen. ||
 | Hide Viber eSIM | Works | eSIM availability answers no, so the More screen is built without the row. The row is also collapsed if it still appears. |
 | Hide Business Account | Works | Collapses the business account rows (create and manage) on the More screen. |
+| Hide call buttons | Untested | Takes the voice, video and group call buttons out of the chat header before Viber lays it out, so the title uses the space. Any call button that reaches the header another way is hidden (no gap). The group call tip that points at the button is not shown. Calls from the contact info screen and the Calls tab are unchanged. |
+| Hide camera button | Untested | Hides the camera button at the top of Chats (hidden bar item, no gap, no camera tip) and removes the camera button from the chat input bar (both input field designs). Not yet checked whether Viber then lists the camera in the input bar's + menu. |
 | Skip profile prompt | Partial | Viber's launch sequence is told not to show the "Profile info / Enter your details" screen (no prompt at launch, verified on a signed-in device). Nothing is filled in or sent and profile data is unchanged. Not yet verified for the screen right after a fresh sign-in. |
 
 ## Tabs
@@ -49,6 +57,7 @@ Last updated: 2026-12-04
 
 | Name | Status | Notes |
 |---|---|---|
+| Allow screenshots | Untested | In disappearing-message chats Viber tells the other person when you take a screenshot or record the screen. Unslop stops this inside Viber's chat screen and disappearing-messages code, so no notice is built, stored for retry or sent, and nothing appears in the chat; the system screenshot notification is left alone for the rest of the app. Viber does not black out chats while capturing. Viber Pay card details and Viber Dating keep their own capture protection. Logs show "priv: blocked screenshot notice" in a disappearing chat; needs a disappearing chat with a second account to confirm. |
 | Don't send typing | Works | Drops outgoing typing and voice/video recording events, 1:1 and groups, at the last step before Viber's network library. Incoming indicators are unchanged. This is the same thing Viber Plus "Hide typing" does, which is client-side only. Verified on a signed-in device: typing in a 1:1 chat reached Viber's network step and was dropped every time. Bot chats and My Notes never send typing at all. |
 | Hide online status | Partial | Always tells the server the app is in the background (Viber shows you online only while the app reports foreground), at sign-in and on every app state change. The connection is not touched. Last seen can still update when you connect or disconnect; Viber Plus "Invisible mode" is a server setting tied to the subscription and is not used. Needs a second account to confirm the effect, and a check that messages still arrive live while the app is open. On a signed-in device every foreground report is replaced with background, on a cold launch, at sign-in and when the app comes back from the background (verified in logs). Not yet checked from a second account: that you never show online, and that messages still arrive live while the app is open. |
 | Don't send seen | Partial | Blocks the read sync Viber sends when you read a 1:1 or group chat, which is what shows "Seen" to the sender. Chats still show as read on this device. Side effect: your other devices (desktop, tablet) do not learn that a chat was read. Not covered: business chat previews, seen events for disappearing media. Verified on a signed-in device from logs: opening a chat with unread messages blocked the read sync. Not yet confirmed from the sender's side. |
@@ -93,6 +102,7 @@ Last updated: 2026-12-04
 | Feature | Status | Notes |
 |---|---|---|
 | Settings button | Works | Gear button floating above the tab bar opens Unslop settings. |
+| Safe mode | Untested | Crash-loop protection. Each launch is counted and the count is cleared after 15 seconds in the foreground, when you leave Viber, or after a background launch. After 3 launches in a row that end before that, the next launch switches Unslop off, installs no hooks (settings button only) and asks "Turn Unslop back on" / "Keep off". Test with the launch argument `-unslop.safemode YES`. |
 | Sign-in / activation | Works | Needs the push-enabled signing below. Without it, Viber refuses to activate. |
 | Push-enabled signing (`APS_ENV`) | Works | `resign.sh` adds `aps-environment` when `APS_ENV` is set. Needs an explicit App ID profile with Push. Activation works with it; whether message notifications arrive is not verified. |
 | App group fallback | Works | Redirects Viber's shared container into the app's own sandbox. |

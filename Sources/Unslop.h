@@ -27,6 +27,11 @@ void UInstallSiriStub(void);
 // Development aid: ignore real touchscreen input during UI automation (launch arguments only).
 void UInstallTouchLock(void);
 
+// Master switch and crash-loop protection (Safe.m).
+void USafeModeRecordLaunch(void);   // very first thing at launch: counts launches
+BOOL USafeModeSkipHooks(void);      // after UPrefsRegister: YES when Unslop is off or in safe mode
+void UInstallSettingsEntry(void);   // the settings button alone, for when hooks are skipped
+
 // Experimental companion (iPad) mode.
 void UInstallCompanionMode(void);
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Clean up hides: Hide ChatGPT, Hide Viber Dating, Hide Viber Out, Hide Viber Plus,
-// Hide Viber eSIM, Hide Business Account and Skip profile prompt. Also removes the
+// Hide Viber eSIM, Hide Business Account, Hide call buttons, Hide camera button and
+// Skip profile prompt. Also removes the
 // sponsored row on the More screen (Remove ads).
 //
 // Wherever Viber asks an Objective-C visible object whether a feature is available,
@@ -847,6 +848,181 @@ static void hideEsim(void) {
     ULOG(@"hide esim hooked (%d)", n);
 }
 
+#pragma mark - Call and camera buttons
+
+// Instance method with the expected type encoding, or NULL (logged).
+static Method Typed(Class c, NSString *sel, const char *types) {
+    Method m = c ? class_getInstanceMethod(c, NSSelectorFromString(sel)) : NULL;
+    if (!m) { if (c) ULOG(@"missing %@ -%@", NSStringFromClass(c), sel); return NULL; }
+    const char *have = method_getTypeEncoding(m);
+    if (!have || strcmp(have, types) != 0) {
+        ULOG(@"missing %@ -%@ (signature changed)", NSStringFromClass(c), sel);
+        return NULL;
+    }
+    return m;
+}
+
+static const void *kBarHideKey = &kBarHideKey;            // on bar button items: kept hidden
+static const void *kCameraOptionKey = &kCameraOptionKey;  // on input bar options: the camera
+static Class gChatScreen, gCameraBarView;
+static BOOL gHideCalls, gHideCamera;
+
+// The chat screen's call actions: voice, video, group call, Viber Out.
+static BOOL isCallAction(NSString *a) {
+    return [a isEqual:@"callButtonDidTouch:"] || [a isEqual:@"videoCallButtonDidTouch:"] ||
+           [a isEqual:@"confCallButtonDidTouch:"] || [a isEqual:@"viberOutCallButtonDidTouch:"];
+}
+
+// A button that sends one of those actions to a chat screen.
+static BOOL controlCalls(id v) {
+    if (!gChatScreen || ![v isKindOfClass:UIControl.class]) return NO;
+    UIControl *c = v;
+    for (id t in c.allTargets) {
+        if (![t isKindOfClass:gChatScreen]) continue;
+        for (NSString *a in [c actionsForTarget:t forControlEvent:UIControlEventTouchUpInside])
+            if (isCallAction(a)) return YES;
+    }
+    return NO;
+}
+
+// Chat header call items are VIBBarButtonItemWithButton: a custom button with the action.
+static BOOL isCallItem(id it) {
+    if (!gChatScreen || ![it isKindOfClass:UIBarButtonItem.class]) return NO;
+    UIBarButtonItem *b = it;
+    if (b.action && isCallAction(NSStringFromSelector(b.action)) && [b.target isKindOfClass:gChatScreen]) return YES;
+    if (controlCalls(b.customView)) return YES;
+    Ivar iv = class_getInstanceVariable(object_getClass(b), "_vibCustomButton");
+    return iv && controlCalls(object_getIvar(b, iv));
+}
+
+static BOOL hasCameraView(UIView *v, int depth) {
+    if (!v || !gCameraBarView || depth > 2) return NO;
+    if ([v isKindOfClass:gCameraBarView]) return YES;
+    for (UIView *s in v.subviews) if (hasCameraView(s, depth + 1)) return YES;
+    return NO;
+}
+
+static BOOL hideBarItem(id it) {
+    if (![it isKindOfClass:UIBarButtonItem.class]) return NO;
+    return (gHideCalls && isCallItem(it)) || (gHideCamera && hasCameraView(((UIBarButtonItem *)it).customView, 0));
+}
+
+// Hidden bar button items (iOS 16) take no space, so the bar closes up around them. The
+// items stay in Viber's arrays, so nothing that indexes them can go out of range.
+static void markBarItems(id items) {
+    NSArray *list = [items isKindOfClass:NSArray.class] ? items : (items ? @[items] : @[]);
+    for (id it in list) {
+        if (objc_getAssociatedObject(it, kBarHideKey) || !hideBarItem(it)) continue;
+        objc_setAssociatedObject(it, kBarHideKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        ((UIBarButtonItem *)it).hidden = YES;
+    }
+}
+
+// Every way a bar button item reaches a navigation bar, shared by both features.
+static int hookBarItems(void) {
+    static int n;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        Class c = UINavigationItem.class;
+        for (NSString *name in @[@"setLeftBarButtonItems:", @"setRightBarButtonItems:",
+                                 @"setLeftBarButtonItem:", @"setRightBarButtonItem:"]) {
+            SEL s = NSSelectorFromString(name);
+            void (*orig)(id, SEL, id) = (void *)Orig(c, s);
+            if (orig && UReplace(c, s, NO, ^(id me, id items) { markBarItems(items); orig(me, s, items); })) n++;
+        }
+        for (NSString *name in @[@"setLeftBarButtonItems:animated:", @"setRightBarButtonItems:animated:",
+                                 @"setLeftBarButtonItem:animated:", @"setRightBarButtonItem:animated:"]) {
+            SEL s = NSSelectorFromString(name);
+            void (*orig)(id, SEL, id, BOOL) = (void *)Orig(c, s);
+            if (orig && UReplace(c, s, NO, ^(id me, id items, BOOL a) { markBarItems(items); orig(me, s, items, a); })) n++;
+        }
+        // Keep marked items hidden if anything tries to show them again.
+        SEL sh = @selector(setHidden:);
+        void (*origHidden)(id, SEL, BOOL) = (void *)Orig(UIBarButtonItem.class, sh);
+        if (origHidden && UReplace(UIBarButtonItem.class, sh, NO, ^(id it, BOOL h) {
+            origHidden(it, sh, h || objc_getAssociatedObject(it, kBarHideKey) != nil);
+        })) n++;
+    });
+    return n;
+}
+
+// Voice, video and group call buttons in the chat header. Every header update goes
+// through -setConversationRightBarButtonItems:animated:, which also sizes the title from
+// the items it gets, so the call items are taken out there. Call items that reach a
+// navigation item any other way are hidden by the bar item hooks.
+static void hideCallButtons(void) {
+    gChatScreen = Cls(@"VIBConversationDetailVC");
+    if (!gChatScreen) return;
+    gHideCalls = YES;
+    int n = 0;
+    Method m = Typed(gChatScreen, @"setConversationRightBarButtonItems:animated:", "v28@0:8@16B24");
+    if (m) {
+        SEL s = method_getName(m);
+        void (*orig)(id, SEL, id, BOOL) = (void *)method_getImplementation(m);
+        n += UReplace(gChatScreen, s, NO, ^(id me, id items, BOOL animated) {
+            id keep = items;
+            if ([items isKindOfClass:NSArray.class]) {
+                NSIndexSet *drop = [items indexesOfObjectsPassingTest:^BOOL(id it, NSUInteger i, BOOL *stop) {
+                    return isCallItem(it);
+                }];
+                if (drop.count) {
+                    NSMutableArray *k = [items mutableCopy];
+                    [k removeObjectsAtIndexes:drop];
+                    keep = [k copy];
+                }
+            }
+            orig(me, s, keep, animated);
+        }) ? 1 : 0;
+    }
+    // The group call tip points at the group call button, which is no longer there.
+    Method tip = Typed(gChatScreen, @"showGroupCallsDiscoverabilityTooltipIfNecessary", "v16@0:8");
+    if (tip) n += UReplace(gChatScreen, method_getName(tip), NO, ^(id me) {}) ? 1 : 0;
+    int bar = hookBarItems();
+    ULOG(@"hide call buttons hooked (%d of 2, %d bar)", n, bar);
+}
+
+// Chats screen camera (a bar item holding ViberCamera.CameraBarItemViewImpl) and the
+// camera button in the chat input bar (the "take photo" option among the input field's
+// main options; both input field designs build their buttons from -mainOptions).
+static void hideCameraButton(void) {
+    gHideCamera = YES;
+    int n = 0;
+    gCameraBarView = Cls(@"ViberCamera.CameraBarItemViewImpl");
+    // Should its bar item ever be missed, the view itself still stays hidden and sizeless.
+    if (gCameraBarView) n += UHideViews(@"ViberCamera.CameraBarItemViewImpl", NO);
+    n += Force(Cls(@"ViberChatsList.CameraTooltipModelImpl"), @[@"canPresentTooltip"], NO);
+
+    Class ds = Cls(@"VIBMessageInputFieldDataSource");
+    Method open = Typed(ds, @"openCameraOption", "@16@0:8");
+    Method main = Typed(ds, @"mainOptions", "@16@0:8");
+    if (open && main) {
+        SEL os = method_getName(open), ms = method_getName(main);
+        id (*origOpen)(id, SEL) = (void *)method_getImplementation(open);
+        id (*origMain)(id, SEL) = (void *)method_getImplementation(main);
+        n += UReplace(ds, os, NO, ^id(id me) {
+            id option = origOpen(me, os);
+            if (option) objc_setAssociatedObject(option, kCameraOptionKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            return option;
+        }) ? 1 : 0;
+        n += UReplace(ds, ms, NO, ^id(id me) {
+            id options = origMain(me, ms);
+            if (![options isKindOfClass:NSArray.class]) return options;
+            NSIndexSet *drop = [options indexesOfObjectsPassingTest:^BOOL(id o, NSUInteger i, BOOL *stop) {
+                return objc_getAssociatedObject(o, kCameraOptionKey) != nil;
+            }];
+            if (!drop.count) return options;
+            NSMutableArray *k = [options mutableCopy];
+            [k removeObjectsAtIndexes:drop];
+            return [k copy];
+        }) ? 1 : 0;
+    }
+    Class square = Cls(@"SquareDesignInputFieldView");
+    Method tip = Typed(square, @"showCameraTooltipFromView:addToView:", "v32@0:8@16@24");
+    if (tip) n += UReplace(square, method_getName(tip), NO, ^(id me, id from, id to) {}) ? 1 : 0;
+    int bar = hookBarItems();
+    ULOG(@"hide camera button hooked (%d of 5, %d bar)", n, bar);
+}
+
 // "Profile info / Enter your details": Viber's launch sequence asks this manager
 // whether to show it. It is never shown; profile data is not touched.
 static void skipProfilePrompt(void) {
@@ -862,6 +1038,8 @@ void UInstallHide(void) {
     if (UPref(@"hide.plus")) hideViberPlus();
     if (UPref(@"hide.esim")) hideEsim();
     if (UPref(@"skipprofile")) skipProfilePrompt();
+    if (UPref(@"hide.callbuttons")) hideCallButtons();
+    if (UPref(@"hide.camerabutton")) hideCameraButton();
 
     BOOL more = UPref(@"ads") || UPref(@"promos") || UPref(@"hide.chatgpt") || UPref(@"hide.dating") ||
                 UPref(@"hide.out") || UPref(@"hide.plus") || UPref(@"hide.esim") || UPref(@"hide.business");

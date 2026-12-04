@@ -121,12 +121,17 @@ static void hookTyping(void) {
 static void installAll(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
+        USafeModeRecordLaunch();          // first: crash-loop protection counts this launch
         UApplyPendingRestore();           // before anything opens Viber's data
         UPrefsRegister();
         UInstallSiriStub();               // before Viber checks Siri authorization
         UInstallAppGroupFallback();       // before Viber touches its shared container
-        UInstallCompanionMode();
         UInstallTouchLock();
+        if (USafeModeSkipHooks()) {       // Unslop off or safe mode: settings button only
+            UInstallSettingsEntry();
+            return;
+        }
+        UInstallCompanionMode();
         UInstallTabs();                   // always: also installs the settings gesture
         if (UPref(@"ads")) hookAds();
         if (UPref(@"promos")) hookPromos();

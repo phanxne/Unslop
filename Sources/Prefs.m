@@ -5,6 +5,8 @@ static NSString *K(NSString *key) { return [@"unslop." stringByAppendingString:k
 
 void UPrefsRegister(void) {
     NSMutableDictionary *d = [NSMutableDictionary dictionary];
+    d[K(@"enabled")] = @YES;   // master switch (Safe.m)
+    for (NSString *k in @[@"priv.screenshots", @"hide.callbuttons", @"hide.camerabutton"]) d[K(k)] = @NO;
     for (NSString *k in @[@"ads", @"promos", @"typing",
                           @"tab.explore", @"tab.stories", @"tab.marketplace",
                           @"tab.chatgpt", @"tab.dating", @"tab.pay",

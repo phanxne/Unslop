@@ -27,6 +27,8 @@ static NSDictionary *tog(NSString *t, NSString *d, NSString *k) { return @{@"tit
     if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) {
         self.title = @"Unslop";
         self.sections = @[
+            sec(nil, @"Off: Viber runs unchanged and only the settings button stays. Applies the next time Viber launches.", @[
+                tog(@"Unslop enabled", nil, @"enabled")]),
             sec(@"Clean up", nil, @[
                 tog(@"Remove ads", @"Chat list, inbox and in-view ads", @"ads"),
                 tog(@"Remove promos", @"Banners and upsell nags", @"promos"),
@@ -37,6 +39,8 @@ static NSDictionary *tog(NSString *t, NSString *d, NSString *k) { return @{@"tit
                 tog(@"Hide Viber Plus", @"More row and premium upsells", @"hide.plus"),
                 tog(@"Hide Viber eSIM", @"More row", @"hide.esim"),
                 tog(@"Hide Business Account", @"More row", @"hide.business"),
+                tog(@"Hide call buttons", @"Voice and video call buttons in chats", @"hide.callbuttons"),
+                tog(@"Hide camera button", @"Camera button in the chat bar and Chats", @"hide.camerabutton"),
                 tog(@"Skip profile prompt", @"Don't ask for profile details at launch", @"skipprofile")]),
             sec(@"Tabs", nil, @[
                 @{@"title": @"Edit tab bar…", @"action": @"edittabs"}]),
@@ -46,6 +50,7 @@ static NSDictionary *tog(NSString *t, NSString *d, NSString *k) { return @{@"tit
                 tog(@"Confirm sending messages", nil, @"confirm.send"),
                 tog(@"Confirm reactions", nil, @"confirm.react")]),
             sec(@"Privacy", @"Changes what your contacts see. Your own app still shows everything.", @[
+                tog(@"Allow screenshots", @"No screenshot notice in disappearing chats", @"priv.screenshots"),
                 tog(@"Don't send typing", @"Others don't see you typing", @"priv.typing"),
                 tog(@"Hide online status", @"Others don't see you online or your last seen", @"priv.online"),
                 tog(@"Don't send seen", @"Read messages without seen receipts", @"priv.seen")]),
