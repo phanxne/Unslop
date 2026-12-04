@@ -15,6 +15,7 @@ void UPrefsRegister(void) {
     for (NSString *k in @[@"confirm.call", @"confirm.video", @"confirm.react",
                           @"priv.typing", @"priv.online", @"priv.seen"])
         d[K(k)] = @NO;
+    d[K(@"priv.seen.onreply")] = @YES;
     [NSUserDefaults.standardUserDefaults registerDefaults:d];
     // Companion mode is launch-argument only now (see Companion.m); drop any
     // value an older build stored, which would otherwise be stuck on.

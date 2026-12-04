@@ -45,6 +45,7 @@ UIViewController *UTabEditorController(void);
 void UInstallHide(void);
 void UInstallConfirm(void);
 void UInstallPrivacy(void);
+UIViewController *USeenExceptionsController(void);   // "Seen exceptions…" screen (Privacy.m)
 
 // Export settings… / Import settings… (PrefsIO.m).
 void UExportSettings(UIViewController *from);
