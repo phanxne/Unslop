@@ -32,6 +32,7 @@ void UInstallSiriStub(void);
 void UInstallTouchLock(void);
 // Development aid: writes which view classes each screen uses (launch argument only).
 void UInstallUIDump(void);
+void UDevLog(NSString *line);   // a note in the same file, only while the UI dump is on
 
 // Master switch and crash-loop protection (Safe.m).
 void USafeModeRecordLaunch(void);   // very first thing at launch: counts launches
@@ -69,8 +70,10 @@ void UImportSettings(UIViewController *from);
 
 // Native look.
 void UInstallTheme(void);
+void UInstallNativeLists(void);   // inset grouped lists like iOS Settings (Lists.m), part of Native look
 void UInstallNativeAssets(void);   // SF fonts and SF Symbols (Native.m), part of Native look
-NSDictionary<NSString *, NSString *> *USymbolTable(void);   // the bulk of the icon map (Symbols.m)
+NSDictionary<NSString *, NSString *> *USymbolTable(void);
+UIImage *UTileImage(NSString *spec, CGFloat side);   // "symbol@color": an iOS Settings icon tile   // the bulk of the icon map (Symbols.m)
 // Accent color: "viber" (unchanged), a preset ID ("blue", "indigo", ...) or "#RRGGBB".
 NSString *UAccentID(void);
 NSArray<NSArray *> *UAccentPresets(void);   // @[id, name, UIColor], Viber first

@@ -37,6 +37,8 @@ Glass. Screens were mapped with `-unslop.uidump YES` (class names only).
    Apple uses them, scroll edge effect, tab bar minimizes on scroll, glass floating buttons.
 2. **Lists.** Settings, Privacy, chat info and More use inset grouped tables with
    `UIListContentConfiguration` cells, iOS Settings icon tiles, system chevrons and switches.
+   *Done:* inset grouped tables, system grouped colors and Settings tiles (`Lists.m`, tiles in
+   `Native.m`); the tab bar from phase 1 minimizes on scroll. Viber's own cells stay.
 3. **Chat list.** Messages-style rows (name, preview, time, unread dot), native swipe
    actions, folders as a native control.
 4. **Conversation.** System-colored bubbles, glass input capsule, `+` button with a

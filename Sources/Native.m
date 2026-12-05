@@ -124,20 +124,20 @@ static NSDictionary<NSString *, NSString *> *SymbolMap(void) {
             @"calltacts_call_icon": @"phone.fill", @"calltacts_video_icon": @"video.fill",
             @"community_verified_mark": @"checkmark.seal.fill",
             // More screen
-            @"manageFolders": @"folder",
-            @"moreScreenSettingsIcon": @"gearshape", @"moreScreenMyNotesIcon": @"note.text",
-            @"moreScreenAddFriendIcon": @"person.badge.plus", @"moreScreenInviteFriendsIcon": @"person.2",
-            @"moreScreenAboutIcon": @"info.circle", @"moreScreenQRCodeIcon": @"qrcode",
-            @"moreScreenEditDetailsIcon": @"pencil", @"moreScreenGetDesktop": @"desktopcomputer",
-            @"moreScreenStickerMarketIcon": @"face.smiling", @"moreScreenCallerId": @"person.text.rectangle",
-            @"moreScreenVOIcon": @"phone.circle", @"moreScreenEsimIcon": @"simcard",
-            @"moreScreenCreateCommercialAccountIcon": @"briefcase", @"moreScreenManageCommercialAccountIcon": @"briefcase",
-            // Settings screen
-            @"account_icon": @"person.crop.circle", @"appearance_icon": @"paintbrush", @"about_icon": @"info.circle",
-            @"changeAppIcon": @"app.badge",
-            @"privacy_icon": @"lock", @"notifications_icon": @"bell", @"messages_icon": @"bubble.left",
-            @"media_icon": @"photo", @"memory_management": @"internaldrive", @"settingsLanguageIcon": @"globe",
-            @"general_icon": @"gearshape",
+            @"manageFolders": @"folder.fill@blue",
+            // More screen and Settings: iOS Settings tiles ("symbol@color")
+            @"moreScreenSettingsIcon": @"gear@gray", @"moreScreenMyNotesIcon": @"note.text@orange",
+            @"moreScreenAddFriendIcon": @"person.badge.plus@green", @"moreScreenInviteFriendsIcon": @"person.2.fill@blue",
+            @"moreScreenAboutIcon": @"info@gray", @"moreScreenQRCodeIcon": @"qrcode",
+            @"moreScreenEditDetailsIcon": @"pencil", @"moreScreenGetDesktop": @"desktopcomputer@indigo",
+            @"moreScreenStickerMarketIcon": @"face.smiling.inverse@yellow", @"moreScreenCallerId": @"person.text.rectangle.fill@green",
+            @"moreScreenVOIcon": @"phone.fill@green", @"moreScreenEsimIcon": @"simcard.fill@green",
+            @"moreScreenCreateCommercialAccountIcon": @"briefcase.fill@brown", @"moreScreenManageCommercialAccountIcon": @"briefcase.fill@brown",
+            @"account_icon": @"person.fill@blue|28x28", @"appearance_icon": @"sun.max.fill@blue|28x28", @"about_icon": @"info@gray|28x28",
+            @"changeAppIcon": @"app.badge.fill@indigo|28x28",
+            @"privacy_icon": @"hand.raised.fill@blue|28x28", @"notifications_icon": @"bell.badge.fill@red|28x28", @"messages_icon": @"message.fill@green|28x28",
+            @"media_icon": @"photo.fill@teal|28x28", @"memory_management": @"internaldrive.fill@gray|28x28", @"settingsLanguageIcon": @"globe@blue|28x28",
+            @"general_icon": @"gear@gray|28x28",
             // Conversation
             @"Trash_icon": @"trash", @"Trash_icon_pressed": @"trash.fill", @"Forward": @"arrowshape.turn.up.right",
             @"Translate": @"character.bubble", @"Undo": @"arrow.uturn.backward", @"Refresh": @"arrow.clockwise",
@@ -310,6 +310,55 @@ static UIconLook lookOf(UIImage *img) {
     return look;
 }
 
+static char kTileKey;   // a tile keeps its colors when Viber asks for a template of it
+
+static NSDictionary<NSString *, UIColor *> *TileColors(void) {
+    static NSDictionary *d; static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        d = @{@"blue": UIColor.systemBlueColor, @"gray": UIColor.systemGrayColor, @"red": UIColor.systemRedColor,
+              @"green": UIColor.systemGreenColor, @"orange": UIColor.systemOrangeColor, @"yellow": UIColor.systemYellowColor,
+              @"indigo": UIColor.systemIndigoColor, @"purple": UIColor.systemPurpleColor, @"pink": UIColor.systemPinkColor,
+              @"teal": UIColor.systemTealColor, @"cyan": UIColor.systemCyanColor, @"mint": UIColor.systemMintColor,
+              @"brown": UIColor.systemBrownColor};
+    });
+    return d;
+}
+
+// An iOS Settings icon: a white symbol on a rounded square of a system color, filling the
+// original's box (29 pt in Settings; Viber's boxes are a little smaller).
+static UIImage *tileImage(UIImage *sym, UIColor *color, CGSize box, CGFloat scale) {
+    CGFloat side = MIN(box.width, box.height);
+    if (side < 4) return nil;
+    UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:side * 0.55
+                                                                                     weight:UIImageSymbolWeightMedium];
+    UIImage *g = [[sym imageByApplyingSymbolConfiguration:cfg] imageWithTintColor:UIColor.whiteColor
+                                                                    renderingMode:UIImageRenderingModeAlwaysOriginal];
+    CGSize gs = g.size;
+    CGFloat k = MIN(1, MIN(side * 0.72 / gs.width, side * 0.72 / gs.height));
+    CGSize d = CGSizeMake(gs.width * k, gs.height * k);
+    UIGraphicsImageRendererFormat *fmt = [UIGraphicsImageRendererFormat preferredFormat];
+    fmt.scale = scale > 0 ? scale : UIScreen.mainScreen.scale;
+    fmt.opaque = NO;
+    UIImage *out = [[[UIGraphicsImageRenderer alloc] initWithSize:box format:fmt] imageWithActions:^(UIGraphicsImageRendererContext *c) {
+        CGRect r = CGRectMake((box.width - side) / 2, (box.height - side) / 2, side, side);
+        [color setFill];
+        [[UIBezierPath bezierPathWithRoundedRect:r cornerRadius:side * 0.235] fill];
+        [g drawInRect:CGRectMake((box.width - d.width) / 2, (box.height - d.height) / 2, d.width, d.height)];
+    }];
+    out = [out imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
+    objc_setAssociatedObject(out, &kTileKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return out;
+}
+
+// An iOS Settings tile for Unslop's own rows: "symbol@color" in a side x side box.
+UIImage *UTileImage(NSString *spec, CGFloat side) {
+    NSRange at = [spec rangeOfString:@"@"];
+    if (at.location == NSNotFound) return nil;
+    UIImage *sym = [UIImage systemImageNamed:[spec substringToIndex:at.location]];
+    UIColor *color = TileColors()[[spec substringFromIndex:at.location + 1]];
+    return sym && color ? tileImage(sym, color, CGSizeMake(side, side), 0) : nil;
+}
+
 // The symbol drawn into a canvas the size of the original. A plain glyph keeps the
 // original's color; a glyph on a shape keeps the shape and its color, with the symbol
 // in the glyph's color. A template original gives a template result, so Viber's tint
@@ -326,7 +375,14 @@ static UIImage *symbolImage(NSString *spec, UIImage *orig) {
         if (wh.count == 2) box = CGSizeMake([wh[0] doubleValue], [wh[1] doubleValue]);
         symbol = [symbol substringToIndex:bar.location];
     }
+    UIColor *tile = nil;   // "symbol@color": a white symbol on a rounded square, like iOS Settings
+    NSRange at = [symbol rangeOfString:@"@"];
+    if (at.location != NSNotFound) {
+        tile = TileColors()[[symbol substringFromIndex:at.location + 1]];
+        symbol = [symbol substringToIndex:at.location];
+    }
     UIImage *sym = [UIImage systemImageNamed:symbol];
+    if (sym && tile) return tileImage(sym, tile, box, orig.scale);
     BOOL vertical = NO;   // "name.vertical" with no such symbol: "name" turned upright
     if (!sym && [symbol hasSuffix:@".vertical"]) {
         sym = [UIImage systemImageNamed:[symbol substringToIndex:symbol.length - 9]];
@@ -416,6 +472,12 @@ static UIImage *nativeIcon(NSString *name, UIImage *orig) {
 }
 
 static void hookImages(void) {
+    Method rm = class_getInstanceMethod(UIImage.class, @selector(imageWithRenderingMode:));
+    UIImage *(*oRM)(id, SEL, UIImageRenderingMode) = (void *)method_getImplementation(rm);
+    method_setImplementation(rm, imp_implementationWithBlock(^UIImage *(UIImage *img, UIImageRenderingMode mode) {
+        if (mode == UIImageRenderingModeAlwaysTemplate && objc_getAssociatedObject(img, &kTileKey)) return img;
+        return oRM(img, @selector(imageWithRenderingMode:), mode);
+    }));
     Class meta = object_getClass(UIImage.class);
     SEL s1 = @selector(imageNamed:);
     Method m1 = class_getInstanceMethod(meta, s1);

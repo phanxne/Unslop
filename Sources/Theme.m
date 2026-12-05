@@ -48,6 +48,20 @@ static void applyBars(void) {
     UITabBar.appearance.scrollEdgeAppearance = t;
 }
 
+// The tab bar shrinks to a small glass capsule while a list scrolls down, as in Apple's
+// own apps on iOS 26 and later.
+static void minimizeTabBar(void) {
+    if (@available(iOS 26, *)) {
+        Method m = class_getInstanceMethod(UITabBarController.class, @selector(setViewControllers:animated:));
+        void (*orig)(id, SEL, NSArray *, BOOL) = (void *)method_getImplementation(m);
+        method_setImplementation(m, imp_implementationWithBlock(^(UITabBarController *t, NSArray *vcs, BOOL a) {
+            orig(t, @selector(setViewControllers:animated:), vcs, a);
+            if (t.tabBarMinimizeBehavior != UITabBarMinimizeBehaviorOnScrollDown)
+                t.tabBarMinimizeBehavior = UITabBarMinimizeBehaviorOnScrollDown;
+        }));
+    }
+}
+
 #pragma mark - Accent color
 
 // Inside a color initializer that already recolored, inner initializers (colorWithRed calls
@@ -496,7 +510,7 @@ static void hookChat(void) {
 }
 
 void UInstallTheme(void) {
-    if (UPref(@"theme.native")) { applyBars(); hookChatList(); UInstallNativeAssets(); }
+    if (UPref(@"theme.native")) { applyBars(); minimizeTabBar(); hookChatList(); UInstallNativeAssets(); UInstallNativeLists(); }
     if (UPref(@"theme.chat")) hookChat();
     NSString *accent = UAccentID();
     if (![accent isEqual:@"viber"]) { setAccentTarget(accent); hookWindowTint(); }

@@ -60,6 +60,17 @@ static void dumpScreen(UIViewController *vc) {
         NSMutableDictionary *sizes = [NSMutableDictionary dictionary];
         walk(root, own, sizes, kit, 0);
         NSString *presented = vc.presentingViewController ? @" (presented)" : @"";
+        NSMutableArray *chain = [NSMutableArray array];
+        for (Class c = class_getSuperclass(vc.class); c && chain.count < 4; c = class_getSuperclass(c)) [chain addObject:NSStringFromClass(c)];
+        NSMutableArray *tables = [NSMutableArray array];
+        NSMutableArray *queue = [NSMutableArray arrayWithObject:root];
+        while (queue.count) {
+            UIView *v = queue.firstObject; [queue removeObjectAtIndex:0];
+            if ([v isKindOfClass:UITableView.class])
+                [tables addObject:[NSString stringWithFormat:@"%@ style=%ld", NSStringFromClass(v.class), (long)((UITableView *)v).style]];
+            [queue addObjectsFromArray:v.subviews];
+        }
+        presented = [presented stringByAppendingFormat:@" super=%@ tables=[%@]", [chain componentsJoinedByString:@">"], [tables componentsJoinedByString:@"; "]];
         writeLine([NSString stringWithFormat:@"== %@%@ nav=%@\n   viber: %@\n   uikit: %@",
                    NSStringFromClass(vc.class), presented,
                    vc.navigationController ? NSStringFromClass(vc.navigationController.class) : @"-",
@@ -81,4 +92,10 @@ void UInstallUIDump(void) {
         if (![n hasPrefix:@"UI"] || [n isEqualToString:@"UIAlertController"]) dumpScreen(vc);
     }));
     ULOG(@"ui dump on");
+}
+
+// One line in Library/Caches/unslop-ui.txt, only while -unslop.uidump is on: for
+// development notes that the device console cannot show.
+void UDevLog(NSString *line) {
+    if (gQueue) writeLine([@"-- " stringByAppendingString:line]);
 }

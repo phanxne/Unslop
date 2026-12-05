@@ -178,9 +178,11 @@ static UITableViewCell *unslopCell(UITableView *tv) {
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
     UIListContentConfiguration *cfg = cell.defaultContentConfiguration;
     cfg.text = @"Unslop";
-    // A plain symbol in the text color, like the icons of Viber's own rows.
-    cfg.image = [UIImage systemImageNamed:@"puzzlepiece.extension"];
-    cfg.imageProperties.tintColor = UIColor.labelColor;
+    // Like the icons of Viber's own rows: a tile under Native look, else a plain symbol
+    // in the text color.
+    UIImage *tile = UPref(@"theme.native") ? UTileImage(@"puzzlepiece.extension.fill@indigo", 28) : nil;
+    cfg.image = tile ?: [UIImage systemImageNamed:@"puzzlepiece.extension"];
+    if (!tile) cfg.imageProperties.tintColor = UIColor.labelColor;
     cell.contentConfiguration = cfg;
     cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     // Match Viber's row background in its light and dark themes.

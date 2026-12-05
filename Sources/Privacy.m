@@ -626,7 +626,7 @@ static NSString *chatName(NSString *key, id uid) {
 }
 
 - (CGFloat)rowHeightForWidth:(CGFloat)w {
-    CGSize s = [_row systemLayoutSizeFittingSize:CGSizeMake(MAX(w - 64, 100), 0)
+    CGSize s = [_row systemLayoutSizeFittingSize:CGSizeMake(MAX(w - 72, 100), 0)
                    withHorizontalFittingPriority:UILayoutPriorityRequired
                          verticalFittingPriority:UILayoutPriorityFittingSizeLevel];
     return MAX(ceil(s.height), 31);
@@ -644,8 +644,20 @@ static NSString *chatName(NSString *key, id uid) {
         top = _inner.frame.size.height;
     }
     CGFloat h = [self rowHeightForWidth:w];
-    _card.frame = CGRectMake(16, top + 16, w - 32, h + 22);
-    _row.frame = CGRectMake(16, 11, w - 64, h);
+    // Lined up with the table's own groups: their side margin and corner radius.
+    CGFloat side = 16;
+    UIView *tv = self.superview;
+    while (tv && ![tv isKindOfClass:UITableView.class]) tv = tv.superview;
+    if (((UITableView *)tv).style == UITableViewStyleInsetGrouped) {
+        side = tv.layoutMargins.left;
+        SEL r = NSSelectorFromString(@"_sectionCornerRadius");
+        if ([tv respondsToSelector:r]) {
+            CGFloat radius = ((CGFloat (*)(id, SEL))objc_msgSend)(tv, r);
+            if (radius > 0) _card.layer.cornerRadius = radius;
+        }
+    }
+    _card.frame = CGRectMake(side, top + 16, w - 2 * side, h + 22);
+    _row.frame = CGRectMake(16, 11, w - 2 * side - 32, h);
 }
 
 - (void)changed {
