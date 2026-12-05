@@ -810,6 +810,108 @@ static int hideViberOutCallButtons(void) {
     }) ? 1 : 0;
 }
 
+// Chat header menu (tap the chat name): "Viber Out Call" is one row of the options
+// table. The row is taken out of the table's data, so the menu closes up around it:
+// every row index Viber sees is mapped past the hidden row.
+static const void *kOptionsHiddenKey = &kOptionsHiddenKey;   // on the table: NSIndexSet per section 0
+
+static BOOL isViberOutOption(UITableViewCell *c) {
+    if (![c isKindOfClass:UITableViewCell.class]) return NO;
+    NSMutableString *img = [NSMutableString string];
+    collectImages(c.contentView, img, 0);
+    if (has(img, @"moreScreenVOIcon")) return YES;
+    NSMutableArray<NSString *> *labels = [NSMutableArray array];
+    collectLabels(c.contentView, labels, 0);
+    for (NSString *t in labels) if ([t hasPrefix:@"Viber Out"]) return YES;
+    return NO;
+}
+
+static NSIndexSet *optionsHidden(UITableView *tv) {
+    NSIndexSet *s = objc_getAssociatedObject(tv, kOptionsHiddenKey);
+    return [s isKindOfClass:NSIndexSet.class] ? s : nil;
+}
+
+// Visible row -> Viber's row (section 0 only; the menu has one section).
+static NSIndexPath *optionsSource(UITableView *tv, NSIndexPath *ip) {
+    NSIndexSet *hidden = optionsHidden(tv);
+    if (!hidden.count || ip.section != 0) return ip;
+    NSInteger row = -1, seen = -1;
+    while (seen < ip.row) { row++; if (![hidden containsIndex:row]) seen++; }
+    return [NSIndexPath indexPathForRow:row inSection:0];
+}
+
+static int hideOptionsMenuViberOut(void) {
+    Class c = Cls(@"ViberAlertBanners.VIBConversationOptionsBanner");
+    if (!c) return 0;
+    int n = 0;
+    SEL cs = @selector(tableView:cellForRowAtIndexPath:);
+    id (*origCell)(id, SEL, id, id) = (void *)Orig(c, cs);
+    SEL ns = @selector(tableView:numberOfRowsInSection:);
+    NSInteger (*origCount)(id, SEL, id, NSInteger) = (void *)Orig(c, ns);
+    if (!origCell || !origCount) { ULOG(@"hide viber out: options menu data source missing"); return 0; }
+    n += UReplace(c, ns, NO, ^NSInteger(id me, UITableView *tv, NSInteger section) {
+        NSInteger total = origCount(me, ns, tv, section);
+        if (section != 0) return total;
+        // Viber builds each cell from its option, so the cells say which row is Viber Out.
+        NSMutableIndexSet *hidden = [NSMutableIndexSet indexSet];
+        for (NSInteger i = 0; i < total && i < 32; i++)
+            if (isViberOutOption(origCell(me, cs, tv, [NSIndexPath indexPathForRow:i inSection:0]))) [hidden addIndex:i];
+        if (hidden.count >= (NSUInteger)total) [hidden removeAllIndexes];
+        objc_setAssociatedObject(tv, kOptionsHiddenKey, hidden, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (hidden.count && [me isKindOfClass:UIView.class]) [(UIView *)me setNeedsLayout];
+        return total - (NSInteger)hidden.count;
+    }) ? 1 : 0;
+    n += UReplace(c, cs, NO, ^id(id me, UITableView *tv, NSIndexPath *ip) {
+        return origCell(me, cs, tv, optionsSource(tv, ip));
+    }) ? 1 : 0;
+    // Row selection and sizing, where Viber implements them.
+    SEL ds = @selector(tableView:didSelectRowAtIndexPath:);
+    void (*origSel)(id, SEL, id, id) = (void *)Orig(c, ds);
+    if (origSel) n += UReplace(c, ds, NO, ^(id me, UITableView *tv, NSIndexPath *ip) {
+        origSel(me, ds, tv, optionsSource(tv, ip));
+    }) ? 1 : 0;
+    SEL hs = @selector(tableView:heightForRowAtIndexPath:);
+    CGFloat (*origH)(id, SEL, id, id) = (void *)Orig(c, hs);
+    if (origH) n += UReplace(c, hs, NO, ^CGFloat(id me, UITableView *tv, NSIndexPath *ip) {
+        return origH(me, hs, tv, optionsSource(tv, ip));
+    }) ? 1 : 0;
+    SEL ws = @selector(tableView:willDisplayCell:forRowAtIndexPath:);
+    void (*origW)(id, SEL, id, id, id) = (void *)Orig(c, ws);
+    if (origW) n += UReplace(c, ws, NO, ^(id me, UITableView *tv, id cell, NSIndexPath *ip) {
+        origW(me, ws, tv, cell, optionsSource(tv, ip));
+    }) ? 1 : 0;
+    // Viber sizes the menu for every option, so it is shortened by the hidden rows.
+    SEL ls = @selector(layoutSubviews);
+    void (*origLayout)(id, SEL) = (void *)Orig(c, ls);
+    if (origLayout) n += UReplace(c, ls, NO, ^(UIView *me) {
+        void **p = ivarPtr(me, "$__lazy_storage_$_tableView");
+        UITableView *tv = p ? (__bridge UITableView *)*p : nil;
+        NSUInteger hidden = [tv isKindOfClass:UITableView.class] ? optionsHidden(tv).count : 0;
+        origLayout(me, ls);
+        if (!hidden) return;
+        CGFloat rowH = tv.rowHeight > 0 ? tv.rowHeight : 56;
+        CGFloat cut = hidden * rowH;
+        // The banner is the menu panel; the table and its backgrounds follow its height,
+        // which comes from a constraint. Lower that one (setting the banner's frame here
+        // would start a layout loop). A constant still at the value we set was already
+        // lowered.
+        static const void *kCutConstant = &kCutConstant;
+        NSMutableArray<NSLayoutConstraint *> *ks = [NSMutableArray arrayWithArray:me.constraints];
+        if (me.superview) [ks addObjectsFromArray:me.superview.constraints];
+        for (NSLayoutConstraint *k in ks) {
+            if (!k.active || k.secondItem || k.firstItem != me || k.firstAttribute != NSLayoutAttributeHeight) continue;
+            NSNumber *set = objc_getAssociatedObject(k, kCutConstant);
+            if (set && fabs(set.doubleValue - k.constant) < 0.5) break;
+            if (k.constant > cut + rowH) {
+                k.constant -= cut;
+                objc_setAssociatedObject(k, kCutConstant, @(k.constant), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+            break;
+        }
+    }) ? 1 : 0;
+    return n;
+}
+
 static void hideViberOut(void) {
     Class s = Cls(@"Viber.ChatsListModuleSettingsImpl");
     int n = Force(s, @[@"viberOutFreeCampaignShouldShowChatItem"], NO);
@@ -833,6 +935,7 @@ static void hideViberOut(void) {
         return ((double (*)(id, SEL))objc_msgSend)(invite, @selector(height));
     }) ? 1 : 0;
     n += hideViberOutCallButtons();
+    n += hideOptionsMenuViberOut();
     ULOG(@"hide viber out hooked (%d)", n);
 }
 
