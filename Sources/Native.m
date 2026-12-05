@@ -143,19 +143,19 @@ static NSDictionary<NSString *, NSString *> *SymbolMap(void) {
             @"Translate": @"character.bubble", @"Undo": @"arrow.uturn.backward", @"Refresh": @"arrow.clockwise",
             @"context_menu_info_icon": @"info.circle", @"context_menu_clock_icon": @"clock",
             @"conversation_bottom_forward_icon": @"arrowshape.turn.up.right",
-            @"chat_info_audio_call_button": @"phone", @"chat_info_video_call_button": @"video",
+            @"chat_info_audio_call_button": @"phone.fill", @"chat_info_video_call_button": @"video.fill",
             @"chat_info_add_contact_button": @"person.badge.plus", @"chat_info_share_contact_button": @"square.and.arrow.up",
-            @"chat_info_add_to_group_button": @"person.2.badge.plus" ,
-            @"chatInfoMediaIcon": @"photo.on.rectangle", @"chatInfoPhoneNumberIcon": @"phone",
+            @"chat_info_add_to_group_button": @"person.badge.plus",
+            @"chatInfoMediaIcon": @"photo.on.rectangle", @"chatInfoPhoneNumberIcon": @"iphone",
             @"chatInfoDisappearingMessagesIcon": @"timer", @"chatInfoGroupInCommonIcon": @"person.3",
-            @"chatInfoAddMembersIcon": @"person.badge.plus", @"chatInfoAddMembersViaLinkIcon": @"link",
+            @"chatInfoAddMembersIcon": @"plus", @"chatInfoAddMembersViaLinkIcon": @"link",
             @"e2eShieldIcon": @"lock.shield", @"infoIconBusinessChat": @"info.circle", @"navbar_title_icon": @"chevron.right",
             @"messageResendRefreshBoldIcon": @"arrow.clockwise", @"reminder-refresh": @"arrow.clockwise",
             @"chatex_inputfield_close_btn": @"xmark.circle.fill", @"chatex_inputfield_close_btn_h": @"xmark.circle.fill",
             @"notesRemindersBannerIcon": @"calendar.badge.clock", @"check_mark_notes_black": @"checkmark",
             @"messageReminderCapsuleIcon": @"bell", @"scheduledDateIcon": @"calendar",
             @"swipe_reply_outgoing_black": @"arrowshape.turn.up.left", @"swipe_forward_outgoing_black": @"arrowshape.turn.up.right",
-            @"swipe_multiselect_outgoing_black": @"checkmark.circle",
+            @"swipe_multiselect_outgoing_black": @"ellipsis",
             @"mediaBubbleForwardIcon": @"arrowshape.turn.up.right.fill",
             @"voicePlayIcon": @"play.fill", @"voiceToTextIcon": @"text.bubble",
             @"videoDownloadingStop": @"stop.fill", @"videoDownloadingPlayButton": @"play.fill",
@@ -164,6 +164,69 @@ static NSDictionary<NSString *, NSString *> *SymbolMap(void) {
             @"plus_menu_gallery": @"photo.fill", @"plus_menu_camera": @"camera.fill", @"plus_menu_contact": @"person.fill",
             @"plus_menu_location": @"location.fill", @"plus_menu_file": @"doc.fill", @"plus_menu_apps": @"square.grid.2x2.fill",
             @"browser_forward": @"arrowshape.turn.up.right", @"save_to_my_notes": @"bookmark",
+            // Chat info, contact info, Calls
+            @"add_participants": @"person.badge.plus", @"approved_message": @"=checkmark.seal.fill",
+            @"calls_tab_balance_in_header_icon": @"phone.fill", @"calls_tab_contact_info_green": @"info",
+            @"calls_tab_free_call": @"phone.fill", @"calls_tab_free_call_ftux": @"phone.fill",
+            @"calls_tab_free_video_call": @"video.fill", @"calls_tab_invite_to_viber": @"square.and.arrow.up",
+            @"calls_tab_send_message": @"message.fill", @"calls_tab_viber_out_call": @"phone.fill",
+            @"calls_tab_viber_out_call_ftux": @"phone.fill", @"calltactsStartNewCallFlowIcon": @"phone.badge.plus",
+            @"calltacts_ftue_calls": @"phone.fill", @"calltacts_ftue_close": @"xmark",
+            @"calltacts_viberout_icon": @"phone.fill", @"calltacts_viberout_icon_green": @"phone.fill",
+            @"calltacts_vo_balance_arrow": @"arrow.right", @"calltacts_vo_banner_arrow": @"arrow.right",
+            @"calltacts_vo_banner_icon": @"phone.fill",
+            @"chatInfoAddToGroupsIcon": @"person.2.fill", @"chatInfoAliasPlaceholderIcon": @"person.fill",
+            @"chatInfoBottomChevron": @"chevron.down", @"chatInfoChatWithBotIcon": @"bubble.left.fill",
+            @"chatInfoCommunityInsightsIcon": @"chart.line.uptrend.xyaxis", @"chatInfoEditGroupRemovePhotoIcon": @"trash.fill",
+            @"chatInfoMediaPlaceholderIcon": @"photo", @"chatInfoMediaPlayIcon": @"=play.circle",
+            @"chatInfoPostApiIcon": @"chevron.left.forwardslash.chevron.right", @"chatInfoRightChevron": @"chevron.right",
+            @"chatInfoScheduledMessages": @"calendar.badge.clock", @"chatInfoSend": @"arrowshape.turn.up.right.fill",
+            @"chatInfoShareBMIcon": @"arrowshape.turn.up.right.fill", @"chatInfoVerifiedIcon": @"=checkmark.seal.fill",
+            @"chatInfoViberPay": @"creditcard.fill",
+            @"checkbox_selected": @"=checkmark.circle.fill", @"checkmark_selected": @"=checkmark.circle.fill",
+            @"contactInfo_editPencil_idle": @"pencil", @"contact_info_mobile_call_icon": @"antenna.radiowaves.left.and.right",
+            @"contact_info_send_money_icon": @"creditcard", @"contact_info_video_call_icon": @"video",
+            @"contact_info_vo_call_icon": @"phone.arrow.up.right", @"contact_info_mobile_call_icon_black": @"antenna.radiowaves.left.and.right",
+            @"copy_link": @"link", @"deleteReminderIcon": @"trash", @"editReminderIcon": @"pencil",
+            @"edit_icon": @"square.and.pencil", @"forward_activity_icon": @"arrow.right.square",
+            @"gallery_button_15sec": @"goforward.15", @"gallery_button_pause": @"pause.fill", @"gallery_button_play": @"play.fill",
+            @"gallery_button_rewind_backward": @"backward.fill", @"gallery_button_rewind_forward": @"forward.fill",
+            @"groupIconPlaceholder_30": @"person.3.fill", @"groupIconPlaceholder_40": @"person.3.fill",
+            @"location_pin": @"=mappin", @"mediaGaleryCheckbox": @"=checkmark.circle.fill",
+            @"messageForwardBoldIcon": @"arrowshape.turn.up.right",
+            @"multipleSelectionToolbarDelete": @"trash", @"multipleSelectionToolbarDeleteForAll": @"trash",
+            @"multipleSelectionToolbarDeletePressed": @"trash.fill",
+            @"nav_bar_business_chat_shop_button": @"bag", @"nav_bar_commercial_account_button": @"bag",
+            @"nav_bar_conversation_1on1_button": @"text.bubble", @"nav_bar_folder_button": @"folder",
+            @"nav_bar_info_button": @"info.circle", @"nav_bar_invite_new_user_button": @"person.badge.plus",
+            @"nav_bar_linked_community_button": @"person.3", @"nav_bar_more_button": @"ellipsis",
+            @"nav_bar_search_button": @"magnifyingglass", @"nav_bar_share_button": @"square.and.arrow.up",
+            @"nav_bar_video_call_button": @"video",
+            @"open_keyboard_icon_idle_bg": @"circle.grid.3x3.fill",
+            @"pushpin_idle": @"pin", @"pushunpin_idle": @"pin.slash", @"unpin_icon": @"pin.slash",
+            @"reminderComplete": @"=calendar.badge.checkmark", @"reminderIconGreen": @"calendar.badge.clock",
+            @"reminderIconPurple": @"calendar.badge.clock", @"reminder_remove": @"xmark", @"replyCloseIcon": @"xmark",
+            @"reply_contact_icon": @"person", @"reply_video_icon": @"video",
+            @"roundCheckboxSelected": @"=checkmark.circle.fill", @"roundCheckboxUnselected": @"=circle",
+            @"search_in_chat_option_icon": @"magnifyingglass", @"shareTrigger": @"square.and.arrow.up",
+            @"stickerDelete": @"xmark", @"swipe_forward_incoming": @"arrowshape.turn.up.right",
+            @"swipe_multiselect_incoming": @"ellipsis", @"swipe_reply_incoming": @"arrowshape.turn.up.left",
+            @"swipe_forward_outgoing": @"arrowshape.turn.up.right", @"swipe_reply_outgoing": @"arrowshape.turn.up.left",
+            @"swipe_multiselect_outgoing": @"ellipsis", @"undoDeleteMessagesClose": @"xmark",
+            @"vp_wallet": @"wallet.pass", @"moreScreenAvatarPlaceholder": @"person.crop.circle.fill",
+            @"setReminderIcon": @"calendar.badge.clock", @"chevron_right_arrow": @"chevron.right",
+            @"accesory_options": @"chevron.right", @"playIcon": @"play.fill",
+            // Viber's own design-system icons (menus, sheets)
+            @"viber-icon-clear-close-delete": @"xmark.circle.fill", @"viber_icon_add_plus": @"plus",
+            @"viber_icon_block": @"nosign", @"viber_icon_chat_message_bubble": @"message",
+            @"viber_icon_check_circle": @"checkmark.circle", @"viber_icon_check_circle_multiple": @"checklist",
+            @"viber_icon_close": @"xmark", @"viber_icon_copy": @"doc.on.doc", @"viber_icon_delete_trash": @"trash",
+            @"viber_icon_disappearing_message": @"timer", @"viber_icon_dollar": @"dollarsign.circle",
+            @"viber_icon_exit": @"rectangle.portrait.and.arrow.right", @"viber_icon_hidden-eye": @"eye.slash",
+            @"viber_icon_light-bulb": @"lightbulb", @"viber_icon_location_pin": @"mappin",
+            @"viber_icon_more_four_squares": @"square.grid.2x2", @"viber_icon_pending_pay": @"clock",
+            @"viber_icon_reminder_calendar": @"calendar.badge.clock", @"viber_icon_secure_lock": @"lock",
+            @"viber_icon_visible_seen_eye": @"eye", @"viber_icon_warning": @"exclamationmark.triangle",
             // Media editor
             @"MediaSendingFlow_close_btn": @"xmark", @"MediaSendingFlow_back_btn": @"chevron.backward",
             @"MediaSendingFlow_header_crop_btn": @"crop.rotate", @"MediaSendingFlow_header_doodle_btn": @"scribble",
@@ -171,39 +234,89 @@ static NSDictionary<NSString *, NSString *> *SymbolMap(void) {
             @"MediaSendingFlow_trash_ico": @"trash", @"MediaSendingFlow_bin": @"trash",
             @"MediaSendingFlow_plus_ico": @"plus",
         };
+        // Viber's dark-theme ("_black") copies of an icon get the same symbol.
+        NSMutableDictionary *all = [m mutableCopy];
+        for (NSString *k in m) {
+            NSString *dark = [k stringByAppendingString:@"_black"];
+            if (!all[dark]) all[dark] = m[k];
+        }
+        m = all;
     });
     return m;
 }
 
-// The main color of an icon: the average of its clearly visible pixels.
-static UIColor *mainColor(UIImage *img) {
-    CGImageRef cg = img.CGImage;
-    if (!cg) return nil;
-    size_t w = 24, h = 24;
-    CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
-    CGContextRef ctx = CGBitmapContextCreate(NULL, w, h, 8, w * 4, rgb, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
-    CGColorSpaceRelease(rgb);
-    if (!ctx) return nil;
-    CGContextDrawImage(ctx, CGRectMake(0, 0, w, h), cg);
-    uint8_t *px = CGBitmapContextGetData(ctx);
-    double r = 0, g = 0, b = 0, n = 0;
-    for (size_t i = 0; i < w * h; i++) {
-        uint8_t *p = px + i * 4;
-        if (p[3] < 160) continue;
-        double a = p[3] / 255.0;
-        r += p[0] / 255.0 / a; g += p[1] / 255.0 / a; b += p[2] / 255.0 / a; n++;
-    }
-    CGContextRelease(ctx);
-    if (n < 1) return nil;
-    return [UIColor colorWithRed:MIN(1, r / n) green:MIN(1, g / n) blue:MIN(1, b / n) alpha:1];
+// What an icon looks like: a plain glyph, or a glyph on a filled disc or rounded square
+// (Viber's colored circle icons). Colors are the most common ones, not averages, so a
+// white glyph on a purple disc stays white on purple.
+typedef struct {
+    BOOL backed;          // glyph on a filled shape
+    BOOL round;           // the shape is a circle (else a rounded square)
+    UIColor *glyph, *back;
+} UIconLook;
+
+static UIColor *rgbColor(uint32_t key) {
+    return [UIColor colorWithRed:((key >> 8) & 0xf) / 15.0 green:((key >> 4) & 0xf) / 15.0 blue:(key & 0xf) / 15.0 alpha:1];
 }
 
-// The symbol drawn into a canvas the size of the original, in the original's color. A
-// template original gives a template result, so Viber's tint still colors it.
-// "symbol|WxH" draws into a canvas of that size instead (for Viber icons whose box does not
-// fit the symbol, such as the 24x7 More tab dots).
-static UIImage *symbolImage(NSString *symbol, UIImage *orig) {
+static UIconLook lookOf(UIImage *img) {
+    UIconLook look = {NO, NO, nil, nil};
+    CGImageRef cg = img.CGImage;
+    if (!cg) return look;
+    const int n = 40;
+    CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+    CGContextRef ctx = CGBitmapContextCreate(NULL, n, n, 8, n * 4, rgb, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(rgb);
+    if (!ctx) return look;
+    CGContextDrawImage(ctx, CGRectMake(0, 0, n, n), cg);
+    uint8_t *px = CGBitmapContextGetData(ctx);
+    // Colors quantized to 4 bits per channel; count them.
+    static const int kBuckets = 4096;
+    int *count = calloc(kBuckets, sizeof(int));
+    int opaque = 0;
+    for (int i = 0; i < n * n; i++) {
+        uint8_t *p = px + i * 4;
+        if (p[3] < 200) continue;
+        opaque++;
+        int r = MIN(255, p[0] * 255 / p[3]), g = MIN(255, p[1] * 255 / p[3]), b = MIN(255, p[2] * 255 / p[3]);
+        count[((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4)]++;
+    }
+    int top = -1;
+    for (int k = 0; k < kBuckets; k++) if (count[k] && (top < 0 || count[k] > count[top])) top = k;
+    if (top >= 0) {
+        // Second color: the most common one clearly different from the first.
+        int second = -1;
+        for (int k = 0; k < kBuckets; k++) {
+            if (!count[k]) continue;
+            int dr = ((k >> 8) & 0xf) - ((top >> 8) & 0xf), dg = ((k >> 4) & 0xf) - ((top >> 4) & 0xf), db = (k & 0xf) - (top & 0xf);
+            if (dr * dr + dg * dg + db * db < 40) continue;
+            if (second < 0 || count[k] > count[second]) second = k;
+        }
+        double coverage = (double)opaque / (n * n);
+        BOOL cornerClear = px[(1 * n + 1) * 4 + 3] < 60 && px[(1 * n + n - 2) * 4 + 3] < 60;
+        if (coverage > 0.55 && second >= 0 && count[second] > n * n / 60) {
+            look.backed = YES;
+            look.round = cornerClear && coverage < 0.86;
+            look.back = rgbColor(top);
+            look.glyph = rgbColor(second);
+        } else {
+            look.glyph = rgbColor(top);
+        }
+    }
+    free(count);
+    CGContextRelease(ctx);
+    return look;
+}
+
+// The symbol drawn into a canvas the size of the original. A plain glyph keeps the
+// original's color; a glyph on a shape keeps the shape and its color, with the symbol
+// in the glyph's color. A template original gives a template result, so Viber's tint
+// still colors it. Spec: "symbol", "=symbol" (always a plain glyph) and an optional
+// "|WxH" canvas size (for Viber icons whose box does not fit the symbol, such as the
+// 24x7 More tab dots).
+static UIImage *symbolImage(NSString *spec, UIImage *orig) {
     CGSize box = orig.size;
+    BOOL plain = [spec hasPrefix:@"="];
+    NSString *symbol = plain ? [spec substringFromIndex:1] : spec;
     NSRange bar = [symbol rangeOfString:@"|"];
     if (bar.location != NSNotFound) {
         NSArray *wh = [[symbol substringFromIndex:bar.location + 1] componentsSeparatedByString:@"x"];
@@ -213,19 +326,27 @@ static UIImage *symbolImage(NSString *symbol, UIImage *orig) {
     UIImage *sym = [UIImage systemImageNamed:symbol];
     if (!sym || box.width < 4 || box.height < 4) return nil;
     BOOL tmpl = orig.renderingMode == UIImageRenderingModeAlwaysTemplate;
-    UIColor *color = tmpl ? UIColor.blackColor : (mainColor(orig) ?: UIColor.labelColor);
-    // Fill most of the box: Viber's glyphs fill theirs, with a little room for the symbol's own margins.
+    UIconLook look = tmpl ? (UIconLook){NO, NO, UIColor.blackColor, nil} : lookOf(orig);
+    if (plain) look.backed = NO;
+    UIColor *color = look.glyph ?: UIColor.labelColor;
     CGFloat side = MIN(box.width, box.height);
-    UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:side * 0.8
-                                                                                     weight:UIImageSymbolWeightRegular];
+    CGFloat fill = look.backed ? 0.56 : 0.92;   // glyph share of the box
+    UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:side * (look.backed ? 0.52 : 0.8)
+                                                                                     weight:look.backed ? UIImageSymbolWeightSemibold
+                                                                                                        : UIImageSymbolWeightRegular];
     UIImage *g = [[sym imageByApplyingSymbolConfiguration:cfg] imageWithTintColor:color renderingMode:UIImageRenderingModeAlwaysOriginal];
     CGSize gs = g.size;
-    CGFloat k = MIN(1, MIN(box.width * 0.92 / gs.width, box.height * 0.92 / gs.height));
+    CGFloat k = MIN(1, MIN(box.width * fill / gs.width, box.height * fill / gs.height));
     CGSize d = CGSizeMake(gs.width * k, gs.height * k);
     UIGraphicsImageRendererFormat *fmt = [UIGraphicsImageRendererFormat preferredFormat];
     fmt.scale = orig.scale > 0 ? orig.scale : UIScreen.mainScreen.scale;
     fmt.opaque = NO;
     UIImage *out = [[[UIGraphicsImageRenderer alloc] initWithSize:box format:fmt] imageWithActions:^(UIGraphicsImageRendererContext *c) {
+        if (look.backed) {
+            CGRect r = CGRectMake((box.width - side) / 2, (box.height - side) / 2, side, side);
+            [look.back setFill];
+            [(look.round ? [UIBezierPath bezierPathWithOvalInRect:r] : [UIBezierPath bezierPathWithRoundedRect:r cornerRadius:side * 0.225]) fill];
+        }
         [g drawInRect:CGRectMake((box.width - d.width) / 2, (box.height - d.height) / 2, d.width, d.height)];
     }];
     return [out imageWithRenderingMode:tmpl ? UIImageRenderingModeAlwaysTemplate : orig.renderingMode];
@@ -234,6 +355,25 @@ static UIImage *symbolImage(NSString *symbol, UIImage *orig) {
 static __thread int gInImageNamed;
 static BOOL gIconLog;
 
+// -unslop.iconlog YES: icons with no symbol yet go to the console and to
+// Library/Caches/unslop-icons.txt in Viber's container (readable with devicectl
+// when the console is not available). Names only, nothing about the user.
+static void noteUnmapped(NSString *line) {
+    ULOG(@"native: icon %@ unmapped", line);
+    static dispatch_queue_t q; static NSString *path; static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        q = dispatch_queue_create("unslop.iconlog", DISPATCH_QUEUE_SERIAL);
+        path = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Caches/unslop-icons.txt"];
+        [NSFileManager.defaultManager createFileAtPath:path contents:nil attributes:nil];
+    });
+    dispatch_async(q, ^{
+        NSFileHandle *h = [NSFileHandle fileHandleForWritingAtPath:path];
+        [h seekToEndOfFile];
+        [h writeData:[[line stringByAppendingString:@"\n"] dataUsingEncoding:NSUTF8StringEncoding]];
+        [h closeFile];
+    });
+}
+
 static UIImage *nativeIcon(NSString *name, UIImage *orig) {
     if (!orig || !name || gInImageNamed > 1 || orig.isSymbolImage) return orig;
     NSString *symbol = SymbolMap()[name];
@@ -241,7 +381,10 @@ static UIImage *nativeIcon(NSString *name, UIImage *orig) {
         if (gIconLog && MAX(orig.size.width, orig.size.height) <= 44) {
             static NSMutableSet *seen; static dispatch_once_t once; dispatch_once(&once, ^{ seen = [NSMutableSet set]; });
             @synchronized (seen) {
-                if (![seen containsObject:name]) { [seen addObject:name]; ULOG(@"native: icon %@ %.0fx%.0f unmapped", name, orig.size.width, orig.size.height); }
+                if (![seen containsObject:name]) {
+                    [seen addObject:name];
+                    noteUnmapped([NSString stringWithFormat:@"%@ %.0fx%.0f", name, orig.size.width, orig.size.height]);
+                }
             }
         }
         return orig;
