@@ -33,6 +33,7 @@ void UInstallTouchLock(void);
 // Development aid: writes which view classes each screen uses (launch argument only).
 void UInstallUIDump(void);
 void UDevLog(NSString *line);   // a note in the same file, only while the UI dump is on
+void UDevTree(UIView *v, NSString *title);   // a view tree there, same condition
 
 // Master switch and crash-loop protection (Safe.m).
 void USafeModeRecordLaunch(void);   // very first thing at launch: counts launches
@@ -70,13 +71,17 @@ void UImportSettings(UIViewController *from);
 
 // Native look.
 void UInstallTheme(void);
-void UInstallNativeLists(void);
+void UInstallNativeLists(void);  // inset grouped lists like iOS Settings (Lists.m), part of Native look
 void UInstallFolderMenu(void);   // Native look: folder chips become a filter menu
 void UInstallMessagesRows(void);  // Native look: chat list rows laid out like Messages
-void UMessagesRowLayout(UITableViewCell *cell);   // inset grouped lists like iOS Settings (Lists.m), part of Native look
+void UMessagesRowLayout(UITableViewCell *cell);
+void UInstallMessagesBubbles(void);  // Native chat: bubble corners and tails as in Messages
+void UInstallAttachMenu(void);       // Native chat: + menu with the system pickers
+void UInstallGlassInput(void);       // Native chat: glass message field and + button
+void UInstallChatChrome(void);       // Native chat: plain day headers, glass jump button
 void UInstallNativeAssets(void);   // SF fonts and SF Symbols (Native.m), part of Native look
-NSDictionary<NSString *, NSString *> *USymbolTable(void);
-UIImage *UTileImage(NSString *spec, CGFloat side);   // "symbol@color": an iOS Settings icon tile   // the bulk of the icon map (Symbols.m)
+NSDictionary<NSString *, NSString *> *USymbolTable(void);   // the bulk of the icon map (Symbols.m)
+UIImage *UTileImage(NSString *spec, CGFloat side);   // "symbol@color": an iOS Settings icon tile
 // Accent color: "viber" (unchanged), a preset ID ("blue", "indigo", ...) or "#RRGGBB".
 NSString *UAccentID(void);
 NSArray<NSArray *> *UAccentPresets(void);   // @[id, name, UIColor], Viber first

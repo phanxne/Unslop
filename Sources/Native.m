@@ -96,7 +96,7 @@ static NSDictionary<NSString *, NSString *> *SymbolMap(void) {
             @"InputMore": @"ellipsis", @"InputMore_s": @"ellipsis",
             @"InputMore_small": @"ellipsis", @"InputMore_small_s": @"ellipsis",
             @"InputAttachments": @"paperclip", @"InputAttachments_s": @"paperclip",
-            @"RoundedDesignInputAttachments": @"paperclip",
+            @"RoundedDesignInputAttachments": @"plus",   // the + of Messages
             @"InputLocation": @"location", @"InputLocation_s": @"location.fill", @"InputLocation_small_s": @"location.fill",
             @"InputFile": @"doc", @"InputFileTransfer": @"doc",
             @"InputCreatePoll": @"chart.bar", @"InputCreatePoll_s": @"chart.bar.fill",

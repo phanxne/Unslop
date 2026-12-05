@@ -44,6 +44,10 @@ Glass. Screens were mapped with `-unslop.uidump YES` (class names only).
    *Done:* filter menu for folders (`Folders.m`), Messages rows (`ChatRows.m`).
 4. **Conversation.** System-colored bubbles, glass input capsule, `+` button with a
    `UIMenu` instead of the attachment grid, header menu as a `UIMenu`, glass scroll button.
+   *Done:* Messages bubbles with tails and borderless photos (`Bubbles.m`), `+` menu with
+   the system camera and photo picker (`Attach.m`), glass field, plus and microphone with the
+   system scroll edge effect (`Input.m`), plain day headers and a glass jump button
+   (`ChatChrome.m`). Still to do: the chat header as Messages has it, with its menu.
 5. **Sheets and dialogs.** Bottom drawers become sheets with detents and a grabber;
    custom dialogs become `UIAlertController`s; banners hidden or replaced.
 6. **Buttons.** Call-to-action buttons use `UIButton.Configuration` glass styles.

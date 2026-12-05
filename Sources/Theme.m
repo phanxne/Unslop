@@ -495,6 +495,10 @@ static void hookChat(void) {
     // Rounded, capsule-style input field (Viber's own alternate design).
     UReplace(NSClassFromString(@"VIBMessageInputField"), NSSelectorFromString(@"isRoundedDesign"), NO,
              ^BOOL(id s) { return YES; });
+    UInstallMessagesBubbles();
+    UInstallAttachMenu();
+    UInstallGlassInput();
+    UInstallChatChrome();
     ULOG(@"chat styling hooked");
 }
 

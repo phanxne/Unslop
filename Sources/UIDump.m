@@ -51,6 +51,24 @@ static NSString *counted(NSCountedSet *set, NSDictionary *sizes) {
     return [parts componentsJoinedByString:@", "];
 }
 
+// What a view paints itself: its background's alpha and its corner radius.
+static NSString *looks(UIView *v) {
+    NSString *s = @"";
+    CGFloat a = 0;
+    if (v.backgroundColor && [v.backgroundColor getRed:NULL green:NULL blue:NULL alpha:&a] && a > 0)
+        s = [s stringByAppendingFormat:@" bg=%.2f", a];
+    if (v.layer.cornerRadius > 0) s = [s stringByAppendingFormat:@" r=%.0f", v.layer.cornerRadius];
+    if (v.layer.borderWidth > 0) s = [s stringByAppendingFormat:@" border=%.1f", v.layer.borderWidth];
+    if (v.layer.mask) s = [s stringByAppendingString:@" masked"];
+    if (v.layer.sublayers.count && ![v isKindOfClass:UIImageView.class]) {
+        NSUInteger own = 0;
+        NSMutableArray *kinds = [NSMutableArray array];
+        for (CALayer *l in v.layer.sublayers) if (!l.delegate) { own++; [kinds addObject:NSStringFromClass(l.class)]; }
+        if (own) s = [s stringByAppendingFormat:@" layers=%@", [kinds componentsJoinedByString:@","]];
+    }
+    return s;
+}
+
 // -unslop.uitree <view controller class>: that screen's view tree with frames, cells as one line.
 static void tree(UIView *v, int depth, NSMutableArray *out) {
     if (out.count > 400 || depth > 24) return;
@@ -65,7 +83,7 @@ static void tree(UIView *v, int depth, NSMutableArray *out) {
     }
     [out addObject:[NSString stringWithFormat:@"%@%@ %.0f,%.0f %.0fx%.0f%@%@%@", [@"" stringByPaddingToLength:depth * 2 withString:@" " startingAtIndex:0],
                     NSStringFromClass(v.class), f.origin.x, f.origin.y, f.size.width, f.size.height,
-                    v.hidden ? @" HIDDEN" : @"", v.alpha < 0.01 ? @" A0" : @"", extra]];
+                    v.hidden ? @" HIDDEN" : @"", v.alpha < 0.01 ? @" A0" : @"", [extra stringByAppendingString:looks(v)]]];
     // One cell of each kind is shown whole.
     if ([v isKindOfClass:UITableViewCell.class] || [v isKindOfClass:UICollectionViewCell.class]) {
         NSString *mark = [@"cell:" stringByAppendingString:NSStringFromClass(v.class)];
@@ -141,7 +159,10 @@ void UInstallUIDump(void) {
         for (unsigned int i = 0; i < n; i++) [lines addObject:[NSString stringWithFormat:@"prop %s %s", property_getName(pr[i]), property_getAttributes(pr[i])]];
         free(pr);
         Method *ms = class_copyMethodList(info, &n);
-        for (unsigned int i = 0; i < n; i++) [lines addObject:[NSString stringWithFormat:@"method %@", NSStringFromSelector(method_getName(ms[i]))]];
+        for (unsigned int i = 0; i < n; i++) [lines addObject:[NSString stringWithFormat:@"method %@ %s", NSStringFromSelector(method_getName(ms[i])), method_getTypeEncoding(ms[i])]];
+        free(ms);
+        ms = class_copyMethodList(object_getClass(info), &n);
+        for (unsigned int i = 0; i < n; i++) [lines addObject:[NSString stringWithFormat:@"classmethod %@ %s", NSStringFromSelector(method_getName(ms[i])), method_getTypeEncoding(ms[i])]];
         free(ms);
         writeLine([NSString stringWithFormat:@"## class %@ < %@\n%@", ci, NSStringFromClass(class_getSuperclass(info)), [lines componentsJoinedByString:@"\n"]]);
     }
@@ -152,4 +173,13 @@ void UInstallUIDump(void) {
 // development notes that the device console cannot show.
 void UDevLog(NSString *line) {
     if (gQueue) writeLine([@"-- " stringByAppendingString:line]);
+}
+
+// A view's tree in the same file, only while the UI dump is on.
+void UDevTree(UIView *v, NSString *title) {
+    if (!gQueue || !v) return;
+    NSMutableArray *out = [NSMutableArray array];
+    tree(v, 0, out);
+    [out filterUsingPredicate:[NSPredicate predicateWithFormat:@"NOT SELF BEGINSWITH 'cell:'"]];
+    writeLine([NSString stringWithFormat:@"## tree %@\n%@", title, [out componentsJoinedByString:@"\n"]]);
 }
