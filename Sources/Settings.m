@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Unslop settings: a native inset-grouped list, split into categories like the iOS
-// Settings app. Opened from an "Unslop" row in Viber's own Settings screen.
+// Unslop settings: what the rows are (the spec below) and how Unslop is reached (an
+// "Unslop" row in Viber's own Settings screen). The screens are SwiftUI (SettingsUI.swift).
 #import "Unslop.h"
 #import <objc/runtime.h>
-#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 static NSString *const kRepoURL = @"https://github.com/phanxne/Unslop";
 
@@ -103,291 +102,31 @@ static NSArray<USection *> *rootSections(void) {
     ];
 }
 
-// iOS Settings style icon: a white SF Symbol on a rounded square of a system color.
-static UIImage *tileIcon(NSString *symbol, UIColor *tint, UITraitCollection *traits) {
-    CGFloat side = 29;
-    UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:16 weight:UIImageSymbolWeightMedium];
-    UIImage *glyph = [[UIImage systemImageNamed:symbol withConfiguration:cfg] imageWithTintColor:UIColor.whiteColor
-                                                                                  renderingMode:UIImageRenderingModeAlwaysOriginal];
-    UIColor *fill = [tint resolvedColorWithTraitCollection:traits];
-    UIGraphicsImageRendererFormat *fmt = [UIGraphicsImageRendererFormat formatForTraitCollection:traits];
-    UIImage *img = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(side, side) format:fmt]
-        imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
-            [fill setFill];
-            [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, side, side) cornerRadius:6.5] fill];
-            CGSize g = glyph.size;
-            CGFloat k = MIN(1, MIN(20 / g.width, 20 / g.height));
-            CGSize d = CGSizeMake(g.width * k, g.height * k);
-            [glyph drawInRect:CGRectMake((side - d.width) / 2, (side - d.height) / 2, d.width, d.height)];
-        }];
-    return UKeepImageColors(img);
-}
-
-#pragma mark - list screen
-
-@interface USettingsController : UITableViewController <UIDocumentPickerDelegate>
-@property NSArray<USection *> *sections;
-- (instancetype)initWithTitle:(NSString *)title sections:(NSArray<USection *> *)sections;
-@end
-
-@interface UAccentController : UITableViewController <UIColorPickerViewControllerDelegate>
-@end
-
-@implementation USettingsController
-
-- (instancetype)initWithTitle:(NSString *)title sections:(NSArray<USection *> *)sections {
-    if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) {
-        self.title = title;
-        self.sections = sections;
+// The spec as plain dictionaries for SettingsUI.swift: sections of @{title, footer, rows},
+// a category's "sections" converted the same way.
+static NSArray *specOf(NSArray<USection *> *sections) {
+    NSMutableArray *out = [NSMutableArray array];
+    for (USection *s in sections) {
+        NSMutableArray *rows = [NSMutableArray array];
+        for (NSDictionary *r in s.rows) {
+            if (!r[@"sections"]) { [rows addObject:r]; continue; }
+            NSMutableDictionary *m = [r mutableCopy];
+            m[@"sections"] = specOf(r[@"sections"]);
+            [rows addObject:m];
+        }
+        NSMutableDictionary *d = [@{@"rows": rows} mutableCopy];
+        if (s.title) d[@"title"] = s.title;
+        if (s.footer) d[@"footer"] = s.footer;
+        [out addObject:d];
     }
-    return self;
+    return out;
 }
 
-- (instancetype)init { return [self initWithTitle:@"Unslop" sections:rootSections()]; }
+NSArray *USettingsSpec(void) { return specOf(rootSections()); }
 
-- (BOOL)isModalRoot {
-    return self.navigationController.viewControllers.firstObject == self && self.navigationController.presentingViewController;
-}
-
-- (void)viewDidLoad {
-    [super viewDidLoad];
-    // Large titles only in Unslop's own sheet; pushed inside Viber, its navigation bar stays as it is.
-    if (self.isModalRoot) {
-        self.navigationController.navigationBar.prefersLargeTitles = YES;
-        self.navigationItem.rightBarButtonItem =
-            [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(done)];
-    }
-}
-
-- (void)viewWillAppear:(BOOL)animated {
-    [super viewWillAppear:animated];
-    [self.tableView reloadData];   // the accent row shows the color chosen on its screen
-}
-
-- (void)traitCollectionDidChange:(UITraitCollection *)previous {
-    [super traitCollectionDidChange:previous];
-    if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previous]) [self.tableView reloadData];
-}
-
-- (void)done { [self dismissViewControllerAnimated:YES completion:nil]; }
-
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return self.sections.count; }
-- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return self.sections[s].rows.count; }
-- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return self.sections[s].title; }
-- (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s { return self.sections[s].footer; }
-
-- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
-    NSDictionary *row = self.sections[ip.section].rows[ip.row];
-    NSString *key = row[@"key"], *action = row[@"action"], *value = row[@"value"];
-    BOOL accent = [action isEqual:@"accent"];
-    UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
-    UIListContentConfiguration *cfg = (value || accent) ? UIListContentConfiguration.valueCellConfiguration
-                                                        : cell.defaultContentConfiguration;
-    cfg.text = row[@"title"];
-    NSString *detail = row[@"detail"];
-    if (detail.length) { cfg.secondaryText = detail; cfg.secondaryTextProperties.color = UIColor.secondaryLabelColor; }
-    if (row[@"symbol"]) {
-        cfg.image = tileIcon(row[@"symbol"], row[@"tint"], tv.traitCollection);
-        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-    }
-    if (value) {
-        cfg.secondaryText = value;
-        cell.selectionStyle = UITableViewCellSelectionStyleNone;
-    } else if (accent) {
-        cfg.secondaryText = UAccentNameFor(UAccentID());
-        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-    } else if (key) {
-        UISwitch *sw = UISwitch.new;
-        sw.on = UPref(key);
-        [sw addAction:[UIAction actionWithHandler:^(UIAction *a) {
-            UPrefSet(key, sw.isOn);
-            [[UISelectionFeedbackGenerator new] selectionChanged];
-        }] forControlEvents:UIControlEventValueChanged];
-        cell.accessoryView = sw;
-        cell.selectionStyle = UITableViewCellSelectionStyleNone;
-        cell.accessibilityLabel = row[@"title"];
-    } else if ([action isEqual:@"quit"]) {
-        cfg.textProperties.color = UIColor.systemRedColor;
-        cfg.textProperties.alignment = UIListContentTextAlignmentCenter;
-    } else if ([action isEqual:@"backup"] || [action isEqual:@"restore"] ||
-               [action isEqual:@"export"] || [action isEqual:@"import"]) {
-        cfg.textProperties.color = self.view.tintColor;
-    } else if ([action isEqual:@"appicon"] || [action isEqual:@"seenexceptions"]) {
-        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-    } else if ([action isEqual:@"source"]) {
-        cfg.textProperties.color = self.view.tintColor;
-        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-    }
-    cell.contentConfiguration = cfg;
-    return cell;
-}
-
-- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
-    [tv deselectRowAtIndexPath:ip animated:YES];
-    NSDictionary *row = self.sections[ip.section].rows[ip.row];
-    NSString *action = row[@"action"];
-    if (row[@"sections"]) {
-        [self.navigationController pushViewController:[[USettingsController alloc] initWithTitle:row[@"title"]
-                                                                                        sections:row[@"sections"]]
-                                             animated:YES];
-    } else if ([action isEqual:@"backup"]) {
-        [self runBackup];
-    } else if ([action isEqual:@"restore"]) {
-        UIDocumentPickerViewController *p = [[UIDocumentPickerViewController alloc]
-            initForOpeningContentTypes:@[UTTypeData] asCopy:YES];
-        p.delegate = self;
-        [self presentViewController:p animated:YES completion:nil];
-    } else if ([action isEqual:@"edittabs"]) {
-        [self.navigationController pushViewController:UTabEditorController() animated:YES];
-    } else if ([action isEqual:@"accent"]) {
-        [self.navigationController pushViewController:[[UAccentController alloc] initWithStyle:UITableViewStyleInsetGrouped]
-                                             animated:YES];
-    } else if ([action isEqual:@"appicon"]) {
-        [self.navigationController pushViewController:UAppIconController() animated:YES];
-    } else if ([action isEqual:@"seenexceptions"]) {
-        [self.navigationController pushViewController:USeenExceptionsController() animated:YES];
-    } else if ([action isEqual:@"export"]) {
-        UExportSettings(self);
-    } else if ([action isEqual:@"import"]) {
-        UImportSettings(self);
-    } else if ([action isEqual:@"source"]) {
-        [UIApplication.sharedApplication openURL:[NSURL URLWithString:kRepoURL] options:@{} completionHandler:nil];
-    } else if ([action isEqual:@"quit"]) {
-        UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Quit Viber?"
-            message:@"Viber closes now. Open it again to apply your changes."
-            preferredStyle:UIAlertControllerStyleAlert];
-        [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-        [a addAction:[UIAlertAction actionWithTitle:@"Quit" style:UIAlertActionStyleDestructive
-                                            handler:^(UIAlertAction *x) { exit(0); }]];
-        [self presentViewController:a animated:YES completion:nil];
-    }
-}
-
-- (void)alert:(NSString *)title message:(NSString *)msg {
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:msg preferredStyle:UIAlertControllerStyleAlert];
-    [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-    [self presentViewController:a animated:YES completion:nil];
-}
-
-- (void)runBackup {
-    UIAlertController *wait = [UIAlertController alertControllerWithTitle:@"Backing up…" message:@"This can take a minute." preferredStyle:UIAlertControllerStyleAlert];
-    [self presentViewController:wait animated:YES completion:^{
-        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-            NSError *err = nil;
-            NSURL *url = UCreateBackup(&err);
-            dispatch_async(dispatch_get_main_queue(), ^{
-                [wait dismissViewControllerAnimated:YES completion:^{
-                    if (!url) { [self alert:@"Backup failed" message:err.localizedDescription ?: @"Unknown error"]; return; }
-                    UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[url] applicationActivities:nil];
-                    share.popoverPresentationController.sourceView = self.view;
-                    [self presentViewController:share animated:YES completion:nil];
-                }];
-            });
-        });
-    }];
-}
-
-- (void)documentPicker:(UIDocumentPickerViewController *)c didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
-    NSURL *file = urls.firstObject; if (!file) return;
-    NSError *err = nil;
-    if (!UStageRestore(file, &err)) { [self alert:@"Cannot restore" message:err.localizedDescription ?: @"Unknown error"]; return; }
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Restore chats?"
-        message:@"This replaces the chats and settings in this app with the backup. Viber closes now; open it again to finish."
-        preferredStyle:UIAlertControllerStyleAlert];
-    [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *x) {
-        [NSFileManager.defaultManager removeItemAtURL:[NSURL fileURLWithPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Library/UnslopPending/restore.unslopbak"]] error:nil];
-    }]];
-    [a addAction:[UIAlertAction actionWithTitle:@"Restore and quit" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *x) { exit(0); }]];
-    [self presentViewController:a animated:YES completion:nil];
-}
-@end
-
-#pragma mark - Accent color
-
-static NSString *hexOf(UIColor *c) {
-    CGFloat r, g, b, a;
-    if (![[c resolvedColorWithTraitCollection:[UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleLight]]
-          getRed:&r green:&g blue:&b alpha:&a]) return nil;
-    return [NSString stringWithFormat:@"#%02X%02X%02X", (int)lround(MIN(1, MAX(0, r)) * 255),
-            (int)lround(MIN(1, MAX(0, g)) * 255), (int)lround(MIN(1, MAX(0, b)) * 255)];
-}
-
-// Viber, the iOS system colors, and any color from the system color picker.
-@implementation UAccentController {
-    NSArray<NSArray *> *_presets;
-}
-
-- (void)viewDidLoad {
-    [super viewDidLoad];
-    self.title = @"Accent color";
-    _presets = UAccentPresets();
-}
-
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return 3; }
-- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return s == 0 ? 1 : s == 1 ? _presets.count - 1 : 1; }
-- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return s == 1 ? @"System Colors" : nil; }
-- (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
-    if (s == 0) return @"Viber's own purple, left unchanged.";
-    if (s == 2) return @"Buttons, links, badges, outgoing bubbles and Viber's purple icons take this color. Applies the next time Viber launches.";
-    return nil;
-}
-
-- (NSArray *)presetAt:(NSIndexPath *)ip { return ip.section == 0 ? _presets[0] : ip.section == 1 ? _presets[ip.row + 1] : nil; }
-
-- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
-    UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
-    UIListContentConfiguration *cfg = cell.defaultContentConfiguration;
-    NSString *current = UAccentID();
-    NSArray *p = [self presetAt:ip];
-    UIColor *swatch;
-    BOOL selected;
-    if (p) {
-        cfg.text = p[1];
-        swatch = p[2];
-        selected = [current isEqual:p[0]];
-    } else {
-        selected = [current hasPrefix:@"#"];
-        cfg.text = selected ? [NSString stringWithFormat:@"Custom (%@)", current] : @"Custom…";
-        swatch = selected ? UAccentColorFor(current) : nil;
-    }
-    // Tinted through the image view, not imageWithTintColor:, which Accent color recolors.
-    cfg.image = [UIImage systemImageNamed:swatch ? @"circle.fill" : @"paintpalette"];
-    cfg.imageProperties.tintColor = swatch ?: UIColor.secondaryLabelColor;
-    cell.contentConfiguration = cfg;
-    cell.accessoryType = selected ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
-    return cell;
-}
-
-- (void)choose:(NSString *)accentID {
-    UPrefSetString(@"theme.accent", accentID);
-    [[UISelectionFeedbackGenerator new] selectionChanged];
-    [self.tableView reloadData];
-}
-
-- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
-    [tv deselectRowAtIndexPath:ip animated:YES];
-    NSArray *p = [self presetAt:ip];
-    if (p) { [self choose:p[0]]; return; }
-    UIColorPickerViewController *picker = UIColorPickerViewController.new;
-    picker.supportsAlpha = NO;
-    picker.delegate = self;
-    NSString *current = UAccentID();
-    picker.selectedColor = UAccentColorFor([current isEqual:@"viber"] ? @"viber" : current);
-    [self presentViewController:picker animated:YES completion:nil];
-}
-
-// Only a color the user picks is kept; closing the picker without picking changes nothing.
-- (void)colorPickerViewController:(UIColorPickerViewController *)vc didSelectColor:(UIColor *)color continuously:(BOOL)continuously {
-    if (continuously) return;
-    NSString *hex = hexOf(color);
-    if (hex) [self choose:hex];
-}
-
-@end
+UIViewController *USwiftSettings(BOOL modal);   // SettingsUI.swift
 
 #pragma mark - presentation
-
-UIViewController *USettingsRoot(void) { return USettingsController.new; }
 
 static UIViewController *topController(void) {
     UIWindow *w = nil;
@@ -399,13 +138,14 @@ static UIViewController *topController(void) {
     return v;
 }
 
+static __weak UIViewController *gSheet;   // the settings sheet while it is open
+
 void UPresentSettings(void) {
     UIViewController *top = topController();
-    BOOL alreadyOpen = [top isKindOfClass:UINavigationController.class] &&
-        [((UINavigationController *)top).viewControllers.firstObject isKindOfClass:USettingsController.class];
-    if (!top || alreadyOpen) return;
-    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:USettingsController.new];
+    if (!top || gSheet) return;
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:USwiftSettings(YES)];
     nav.modalPresentationStyle = UIModalPresentationPageSheet;
+    gSheet = nav;
     [[UIImpactFeedbackGenerator new] impactOccurred];
     [top presentViewController:nav animated:YES completion:nil];
 }
@@ -479,7 +219,7 @@ void UInstallSettingsRow(void) {
         oSel = (void *)hookTable(c, sSel, ^(UIViewController *me, UITableView *tv, NSIndexPath *ip) {
             if (ip.section != viberSections(me, tv)) { if (oSel) oSel(me, sSel, tv, ip); return; }
             [tv deselectRowAtIndexPath:ip animated:YES];
-            UIViewController *s = USettingsController.new;
+            UIViewController *s = USwiftSettings(NO);
             if (me.navigationController) [me.navigationController pushViewController:s animated:YES];
             else UPresentSettings();
         });

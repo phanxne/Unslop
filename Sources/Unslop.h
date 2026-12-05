@@ -18,6 +18,7 @@ BOOL UReplace(Class c, SEL s, BOOL meta, id block);
 
 // Settings screen.
 void UPresentSettings(void);
+NSArray *USettingsSpec(void);   // the rows of Unslop's settings, drawn by SettingsUI.swift
 void UInstallSettingsGesture(UITabBarController *tbc);   // fallback only, when the Settings row is missing
 void UInstallSettingsRow(void);    // "Unslop" row at the end of Viber's Settings screen
 
@@ -29,6 +30,8 @@ void UInstallSiriStub(void);
 
 // Development aid: ignore real touchscreen input during UI automation (launch arguments only).
 void UInstallTouchLock(void);
+// Development aid: writes which view classes each screen uses (launch argument only).
+void UInstallUIDump(void);
 
 // Master switch and crash-loop protection (Safe.m).
 void USafeModeRecordLaunch(void);   // very first thing at launch: counts launches

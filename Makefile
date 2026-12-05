@@ -5,13 +5,27 @@ MIN_IOS  := 16.4
 all: $(OUT)
 
 SRC := $(wildcard Sources/*.m)
+SWIFT_SRC := $(wildcard Sources/*.swift)
+SWIFT_LIB := $(dir $(shell xcrun -f swiftc))../lib/swift
 
-$(OUT): $(SRC) Sources/Unslop.h
+# SwiftUI screens: one object file, calling into the Objective-C side through Unslop.h.
+# $(1) = target triple, $(2) = SDK path, $(3) = output object
+swift_obj = xcrun swiftc -target $(1) -sdk $(2) -module-name UnslopUI -parse-as-library -wmo -O \
+	  -import-objc-header Sources/Unslop.h -c -o $(3) $(SWIFT_SRC)
+# $(1) = SDK path, $(2) = platform folder of the Swift libraries
+swift_link = -L$(1)/usr/lib/swift -L$(SWIFT_LIB)/$(2) -Xlinker -rpath -Xlinker /usr/lib/swift -framework SwiftUI
+
+build/swift.o: $(SWIFT_SRC) Sources/Unslop.h
+	@mkdir -p build
+	$(call swift_obj,arm64-apple-ios$(MIN_IOS),$(SDK),$@)
+
+$(OUT): $(SRC) Sources/Unslop.h build/swift.o
 	@mkdir -p build
 	xcrun -sdk iphoneos clang -arch arm64 -dynamiclib -fobjc-arc -Wall \
 	  -miphoneos-version-min=$(MIN_IOS) -isysroot $(SDK) \
 	  -framework Foundation -framework UIKit -framework CoreGraphics -framework UniformTypeIdentifiers -framework CoreData -lsqlite3 \
-	  -install_name @rpath/Unslop.dylib -o $@ $(SRC)
+	  $(call swift_link,$(SDK),iphoneos) \
+	  -install_name @rpath/Unslop.dylib -o $@ $(SRC) build/swift.o
 	@command -v ldid >/dev/null && ldid -S $@ || true
 
 # make ipa IPA=path/to/decrypted.ipa
@@ -43,12 +57,18 @@ clean:
 .PHONY: all ipa install clean
 
 # Open the settings screen in the iOS Simulator (needs a booted simulator).
-preview:
+SIM_SDK = $(shell xcrun --sdk iphonesimulator --show-sdk-path)
+
+build/swift-sim.o: $(SWIFT_SRC) Sources/Unslop.h
+	@mkdir -p build
+	$(call swift_obj,arm64-apple-ios$(MIN_IOS)-simulator,$(SIM_SDK),$@)
+
+preview: build/swift-sim.o
 	@mkdir -p build/Preview.app
 	xcrun -sdk iphonesimulator clang -arch arm64 -fobjc-arc -mios-simulator-version-min=16.4 \
 	  -isysroot $(shell xcrun --sdk iphonesimulator --show-sdk-path) -ISources \
-	  -framework UIKit -framework Foundation -framework CoreGraphics -framework UniformTypeIdentifiers -framework CoreData -o build/Preview.app/Preview \
-	  Tools/Preview/main.m Sources/*.m
+	  -framework UIKit -framework Foundation -framework CoreGraphics -framework UniformTypeIdentifiers -framework CoreData $(call swift_link,$(SIM_SDK),iphonesimulator) -o build/Preview.app/Preview \
+	  Tools/Preview/main.m Sources/*.m build/swift-sim.o
 	@printf '%s' '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>Preview</string><key>CFBundleIdentifier</key><string>dev.unslop.preview</string><key>CFBundlePackageType</key><string>APPL</string><key>UILaunchScreen</key><dict/></dict></plist>' > build/Preview.app/Info.plist
 	codesign -s - --force build/Preview.app
 	xcrun simctl install booted build/Preview.app
@@ -57,12 +77,13 @@ preview:
 .PHONY: preview
 
 # Round-trip test of chat backup/restore in a booted iOS Simulator; prints the result.
-test-backup:
+test-backup: build/swift-sim.o
 	@mkdir -p build/BackupTest.app
 	xcrun -sdk iphonesimulator clang -arch arm64 -fobjc-arc -mios-simulator-version-min=16.4 \
 	  -isysroot $(shell xcrun --sdk iphonesimulator --show-sdk-path) -ISources \
 	  -framework UIKit -framework Foundation -framework CoreGraphics -framework UniformTypeIdentifiers -framework CoreData -lsqlite3 \
-	  -o build/BackupTest.app/BackupTest Tools/BackupTest/main.m Sources/*.m
+	  $(call swift_link,$(SIM_SDK),iphonesimulator) \
+	  -o build/BackupTest.app/BackupTest Tools/BackupTest/main.m Sources/*.m build/swift-sim.o
 	@printf '%s' '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>BackupTest</string><key>CFBundleIdentifier</key><string>dev.unslop.backuptest</string><key>CFBundlePackageType</key><string>APPL</string><key>UILaunchScreen</key><dict/></dict></plist>' > build/BackupTest.app/Info.plist
 	codesign -s - --force build/BackupTest.app
 	@rm -f /tmp/ubk.txt
