@@ -41,6 +41,7 @@ Glass. Screens were mapped with `-unslop.uidump YES` (class names only).
    `Native.m`); the tab bar from phase 1 minimizes on scroll. Viber's own cells stay.
 3. **Chat list.** Messages-style rows (name, preview, time, unread dot), native swipe
    actions, folders as a native control.
+   *Done:* filter menu for folders (`Folders.m`), Messages rows (`ChatRows.m`).
 4. **Conversation.** System-colored bubbles, glass input capsule, `+` button with a
    `UIMenu` instead of the attachment grid, header menu as a `UIMenu`, glass scroll button.
 5. **Sheets and dialogs.** Bottom drawers become sheets with detents and a grabber;

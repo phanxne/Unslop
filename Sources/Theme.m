@@ -4,23 +4,12 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 
-static void styleLabel(UILabel *l, UIFontWeight w, UIColor *c) {
-    if (![l isKindOfClass:UILabel.class]) return;
-    // Keep Viber's point size so its manual layout does not clip; swap family + color.
-    l.font = [UIFont systemFontOfSize:l.font.pointSize weight:w];
-    if (c) l.textColor = c;
-    l.adjustsFontForContentSizeCategory = NO;
-}
-
-static id kv(id o, NSString *k) { return [o respondsToSelector:NSSelectorFromString(k)] ? [o valueForKey:k] : nil; }
 
 static void restyleChatCell(UITableViewCell *cell) {
     UIColor *bg = UIColor.systemBackgroundColor;
     cell.backgroundColor = bg;
     cell.contentView.backgroundColor = bg;
-    styleLabel(kv(cell, @"nameLabel"), UIFontWeightSemibold, UIColor.labelColor);
-    styleLabel(kv(cell, @"messageTextLabel"), UIFontWeightRegular, UIColor.secondaryLabelColor);
-    styleLabel(kv(cell, @"dateLabel"), UIFontWeightRegular, UIColor.secondaryLabelColor);
+    UMessagesRowLayout(cell);   // fonts, colors and places as in Messages (ChatRows.m)
 }
 
 static void hookChatList(void) {
@@ -510,7 +499,7 @@ static void hookChat(void) {
 }
 
 void UInstallTheme(void) {
-    if (UPref(@"theme.native")) { applyBars(); minimizeTabBar(); hookChatList(); UInstallNativeAssets(); UInstallNativeLists(); }
+    if (UPref(@"theme.native")) { applyBars(); minimizeTabBar(); hookChatList(); UInstallNativeAssets(); UInstallNativeLists(); UInstallFolderMenu(); UInstallMessagesRows(); }
     if (UPref(@"theme.chat")) hookChat();
     NSString *accent = UAccentID();
     if (![accent isEqual:@"viber"]) { setAccentTarget(accent); hookWindowTint(); }

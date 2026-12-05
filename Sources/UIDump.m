@@ -51,7 +51,44 @@ static NSString *counted(NSCountedSet *set, NSDictionary *sizes) {
     return [parts componentsJoinedByString:@", "];
 }
 
+// -unslop.uitree <view controller class>: that screen's view tree with frames, cells as one line.
+static void tree(UIView *v, int depth, NSMutableArray *out) {
+    if (out.count > 400 || depth > 24) return;
+    CGRect f = v.frame;
+    NSString *extra = @"";
+    if ([v isKindOfClass:UIScrollView.class]) {
+        UIScrollView *sv = (UIScrollView *)v;
+        extra = [NSString stringWithFormat:@" inset=%.0f/%.0f adj=%.0f off=%.0f", sv.contentInset.top, sv.contentInset.bottom,
+                 sv.adjustedContentInset.top, sv.contentOffset.y];
+        if ([v isKindOfClass:UITableView.class] && ((UITableView *)v).tableHeaderView)
+            extra = [extra stringByAppendingFormat:@" header=%@", NSStringFromClass(((UITableView *)v).tableHeaderView.class)];
+    }
+    [out addObject:[NSString stringWithFormat:@"%@%@ %.0f,%.0f %.0fx%.0f%@%@%@", [@"" stringByPaddingToLength:depth * 2 withString:@" " startingAtIndex:0],
+                    NSStringFromClass(v.class), f.origin.x, f.origin.y, f.size.width, f.size.height,
+                    v.hidden ? @" HIDDEN" : @"", v.alpha < 0.01 ? @" A0" : @"", extra]];
+    // One cell of each kind is shown whole.
+    if ([v isKindOfClass:UITableViewCell.class] || [v isKindOfClass:UICollectionViewCell.class]) {
+        NSString *mark = [@"cell:" stringByAppendingString:NSStringFromClass(v.class)];
+        if ([out containsObject:mark]) return;
+        [out addObject:mark];
+    }
+    for (UIView *s in v.subviews) tree(s, depth + 1, out);
+}
+
 static void dumpScreen(UIViewController *vc) {
+    NSString *want = [NSUserDefaults.standardUserDefaults stringForKey:@"unslop.uitree"];
+    if (want && [NSStringFromClass(vc.class) isEqualToString:want]) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            NSMutableArray *out = [NSMutableArray array];
+            tree(vc.view, 0, out);
+            [out filterUsingPredicate:[NSPredicate predicateWithFormat:@"NOT SELF BEGINSWITH 'cell:'"]];
+            NSMutableArray *kids = [NSMutableArray array];
+            for (UIViewController *c in vc.childViewControllers) [kids addObject:NSStringFromClass(c.class)];
+            writeLine([NSString stringWithFormat:@"## tree %@ children=%@ left=%lu right=%lu\n%@", want, [kids componentsJoinedByString:@","],
+                       (unsigned long)vc.navigationItem.leftBarButtonItems.count, (unsigned long)vc.navigationItem.rightBarButtonItems.count,
+                       [out componentsJoinedByString:@"\n"]]);
+        });
+    }
     // Let the screen finish its layout first.
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         UIView *root = vc.view;
@@ -91,6 +128,23 @@ void UInstallUIDump(void) {
         // Containers say little on their own; their children report themselves.
         if (![n hasPrefix:@"UI"] || [n isEqualToString:@"UIAlertController"]) dumpScreen(vc);
     }));
+    // -unslop.classinfo <class>: its ivars, properties and methods (names and types only).
+    NSString *ci = [NSUserDefaults.standardUserDefaults stringForKey:@"unslop.classinfo"];
+    Class info = ci ? NSClassFromString(ci) : Nil;
+    if (info) {
+        NSMutableArray *lines = [NSMutableArray array];
+        unsigned int n = 0;
+        Ivar *iv = class_copyIvarList(info, &n);
+        for (unsigned int i = 0; i < n; i++) [lines addObject:[NSString stringWithFormat:@"ivar %s %s", ivar_getName(iv[i]), ivar_getTypeEncoding(iv[i])]];
+        free(iv);
+        objc_property_t *pr = class_copyPropertyList(info, &n);
+        for (unsigned int i = 0; i < n; i++) [lines addObject:[NSString stringWithFormat:@"prop %s %s", property_getName(pr[i]), property_getAttributes(pr[i])]];
+        free(pr);
+        Method *ms = class_copyMethodList(info, &n);
+        for (unsigned int i = 0; i < n; i++) [lines addObject:[NSString stringWithFormat:@"method %@", NSStringFromSelector(method_getName(ms[i]))]];
+        free(ms);
+        writeLine([NSString stringWithFormat:@"## class %@ < %@\n%@", ci, NSStringFromClass(class_getSuperclass(info)), [lines componentsJoinedByString:@"\n"]]);
+    }
     ULOG(@"ui dump on");
 }
 

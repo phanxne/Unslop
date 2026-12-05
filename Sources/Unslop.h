@@ -70,7 +70,10 @@ void UImportSettings(UIViewController *from);
 
 // Native look.
 void UInstallTheme(void);
-void UInstallNativeLists(void);   // inset grouped lists like iOS Settings (Lists.m), part of Native look
+void UInstallNativeLists(void);
+void UInstallFolderMenu(void);   // Native look: folder chips become a filter menu
+void UInstallMessagesRows(void);  // Native look: chat list rows laid out like Messages
+void UMessagesRowLayout(UITableViewCell *cell);   // inset grouped lists like iOS Settings (Lists.m), part of Native look
 void UInstallNativeAssets(void);   // SF fonts and SF Symbols (Native.m), part of Native look
 NSDictionary<NSString *, NSString *> *USymbolTable(void);
 UIImage *UTileImage(NSString *spec, CGFloat side);   // "symbol@color": an iOS Settings icon tile   // the bulk of the icon map (Symbols.m)
