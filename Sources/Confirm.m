@@ -52,17 +52,18 @@ static UIViewController *topViewController(void) {
 }
 
 // Shows "title" with Cancel and `action`. `run` is called once, on the main thread,
-// only when the user taps `action`.
-static void ask(NSString *kind, NSString *title, NSString *action, dispatch_block_t run) {
+// only when the user taps `action`; otherwise `cancelled` (if any) is called once.
+static void askOr(NSString *kind, NSString *title, NSString *action, dispatch_block_t run, dispatch_block_t cancelled) {
     dispatch_block_t show = ^{
         ULOG(@"confirm: asked %@", kind);
         UIAlertController *busy = gAlert;
         if (busy && busy.presentingViewController) {   // one confirmation at a time
             ULOG(@"confirm: %@ cancelled", kind);
+            if (cancelled) cancelled();
             return;
         }
         UIViewController *top = topViewController();
-        if (!top) { ULOG(@"confirm: %@ cancelled", kind); return; }
+        if (!top) { ULOG(@"confirm: %@ cancelled", kind); if (cancelled) cancelled(); return; }
 
         UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:nil
                                                             preferredStyle:UIAlertControllerStyleAlert];
@@ -72,6 +73,7 @@ static void ask(NSString *kind, NSString *title, NSString *action, dispatch_bloc
             if (done) return;
             done = YES;
             ULOG(@"confirm: %@ cancelled", kind);
+            if (cancelled) cancelled();
         }]];
         [a addAction:[UIAlertAction actionWithTitle:action style:UIAlertActionStyleDefault
                                             handler:^(UIAlertAction *x) {
@@ -90,10 +92,15 @@ static void ask(NSString *kind, NSString *title, NSString *action, dispatch_bloc
             if (!done && !a.presentingViewController && !a.isBeingPresented) {
                 done = YES;
                 ULOG(@"confirm: %@ cancelled", kind);
+                if (cancelled) cancelled();
             }
         });
     };
     if (NSThread.isMainThread) show(); else dispatch_async(dispatch_get_main_queue(), show);
+}
+
+static void ask(NSString *kind, NSString *title, NSString *action, dispatch_block_t run) {
+    askOr(kind, title, action, run, nil);
 }
 
 #pragma mark - Calls
@@ -174,7 +181,7 @@ static int hookCalls(void) {
 
 #pragma mark - Messages
 
-static IMP oSend, oSilent, oSticker, oStickerSearch, oGif, oBitmoji;
+static IMP oSend, oSilent, oSticker, oStickerSearch, oGif, oBitmoji, oInstant, oMedia, oAttach, oAIText, oAITray, oContact, oFinish, oFinishSize;
 
 static void askSend(dispatch_block_t run) { ask(@"send", @"Send message?", @"Send", run); }
 
@@ -219,6 +226,119 @@ static int hookSend(void) {
         if (gPassing) { ((void (*)(id, SEL, id))oBitmoji)(me, s, url); return; }
         askSend(^{ ((void (*)(id, SEL, id))oBitmoji)(me, s, url); });
     });
+
+    // Voice and video messages: asked once the recording has finished, before the
+    // recorded message is sent. Cancel drops the recording.
+    n += hook(@"_TtC5Viber26VoiceMessageSessionManager", @"sendInstantMediaMessageForSession:isFromContacts:",
+              "v28@0:8@16B24", &oInstant, ^(id me, id session, BOOL contacts) {
+        SEL s = NSSelectorFromString(@"sendInstantMediaMessageForSession:isFromContacts:");
+        typedef void (*F)(id, SEL, id, BOOL);
+        if (gPassing) { ((F)oInstant)(me, s, session, contacts); return; }
+        askSend(^{ ((F)oInstant)(me, s, session, contacts); });
+    });
+    // Media editor and attachment preview: the session's send step.
+    NSString *as = @"_TtC17ViberMediaSending21AttachmentSessionImpl";
+    n += hook(as, @"finishSessionWithSend", "v16@0:8", &oFinish, ^(id me) {
+        SEL s = NSSelectorFromString(@"finishSessionWithSend");
+        if (gPassing) { ((void (*)(id, SEL))oFinish)(me, s); return; }
+        askSend(^{ ((void (*)(id, SEL))oFinish)(me, s); });
+    });
+    n += hook(as, @"finishSessionAndSendWithSizeVerification:entrySource:forceSkipDatePickerForScheduledMessages:callback:",
+              "v40@0:8B16q20B28@?32", &oFinishSize, ^(id me, BOOL verify, long long src, BOOL skip, id cb) {
+        SEL s = NSSelectorFromString(@"finishSessionAndSendWithSizeVerification:entrySource:forceSkipDatePickerForScheduledMessages:callback:");
+        typedef void (*F)(id, SEL, BOOL, long long, BOOL, id);
+        if (gPassing) { ((F)oFinishSize)(me, s, verify, src, skip, cb); return; }
+        askSend(^{ ((F)oFinishSize)(me, s, verify, src, skip, cb); });
+    });
+    // Attachment screens that finish their session through the chat screen.
+    n += hook(vc, @"finishCurrentAttachmentSessionAndSendWithMetadataItems:source:", "v32@0:8@16@24", &oAttach,
+              ^(id me, id items, id source) {
+        SEL s = NSSelectorFromString(@"finishCurrentAttachmentSessionAndSendWithMetadataItems:source:");
+        typedef void (*F)(id, SEL, id, id);
+        if (gPassing) { ((F)oAttach)(me, s, items, source); return; }
+        askSend(^{ ((F)oAttach)(me, s, items, source); });
+    });
+    // AI reply suggestions, which send on tap.
+    for (NSString *name in @[@"aiReplySendText:", @"aiReplyTrayDidSendSuggestion:"]) {
+        IMP *slot = [name hasPrefix:@"aiReplySend"] ? &oAIText : &oAITray;
+        n += hook(vc, name, "v24@0:8@16", slot, ^(id me, id arg) {
+            SEL s = NSSelectorFromString(name);
+            IMP o = [name hasPrefix:@"aiReplySend"] ? oAIText : oAITray;
+            if (gPassing) { ((void (*)(id, SEL, id))o)(me, s, arg); return; }
+            askSend(^{ ((void (*)(id, SEL, id))o)(me, s, arg); });
+        });
+    }
+    // Sharing a contact card.
+    n += hook(vc, @"sendContactWithID:fromView:fromContactsTVC:", "v40@0:8@16@24@32", &oContact,
+              ^(id me, id cid, id view, id tvc) {
+        SEL s = NSSelectorFromString(@"sendContactWithID:fromView:fromContactsTVC:");
+        typedef void (*F)(id, SEL, id, id, id);
+        if (gPassing) { ((F)oContact)(me, s, cid, view, tvc); return; }
+        askSend(^{ ((F)oContact)(me, s, cid, view, tvc); });
+    });
+    // Photos, videos and files from the media editor and gallery screens.
+    n += hook(@"_TtC17ViberMediaSending20MediaItemsSenderImpl",
+              @"sendWithTargetConversations:metadataItems:sendMessageSource:", "v40@0:8@16@24@32", &oMedia,
+              ^(id me, id targets, id items, id source) {
+        SEL s = NSSelectorFromString(@"sendWithTargetConversations:metadataItems:sendMessageSource:");
+        typedef void (*F)(id, SEL, id, id, id);
+        if (gPassing) { ((F)oMedia)(me, s, targets, items, source); return; }
+        askSend(^{ ((F)oMedia)(me, s, targets, items, source); });
+    });
+    return n;
+}
+
+#pragma mark - Forwarding
+
+static IMP oForward, oForwardUids;
+
+static UIViewController *findVC(UIViewController *vc, Class c, int depth) {
+    if (!vc || !c || depth > 8) return nil;
+    if ([vc isKindOfClass:c]) return vc;
+    for (UIViewController *k in vc.childViewControllers) {
+        UIViewController *f = findVC(k, c, depth + 1);
+        if (f) return f;
+    }
+    return findVC(vc.presentedViewController, c, depth + 1);
+}
+
+// Viber's chat picker shows a spinner and turns its Done button off before it forwards.
+// After Cancel the picker is put back as it was, so other chats can be picked or the
+// picker closed.
+static void restorePicker(void) {
+    Class c = NSClassFromString(@"_TtC26ViberMultiSelectController25MultiSelectViewController");
+    UIViewController *top = topViewController();
+    UIViewController *p = findVC(top, c, 0);
+    if (!p) return;
+    SEL hide = NSSelectorFromString(@"hideActivityView");
+    if ([p respondsToSelector:hide]) ((void (*)(id, SEL))objc_msgSend)(p, hide);
+    for (UIBarButtonItem *b in p.navigationItem.rightBarButtonItems) b.enabled = YES;
+    for (UIBarButtonItem *b in p.navigationItem.leftBarButtonItems) b.enabled = YES;
+    p.view.userInteractionEnabled = YES;
+}
+
+static void askForward(dispatch_block_t run) {
+    askOr(@"forward", @"Forward message?", @"Forward", run, ^{ restorePicker(); });
+}
+
+static int hookForward(void) {
+    // Every forward from the chat screen (single and multi select) ends in one of these.
+    int n = 0;
+    NSString *c = @"_TtC5Viber23MultiForwardHandlerImpl";
+    const char *t = "v64@0:8@16@24@32B40B44@?48@?56";
+    typedef void (*F)(id, SEL, id, id, id, BOOL, BOOL, id, id);
+    n += hook(c, @"forwardMessages:from:to:convertToCustomLocation:hideAttachmentDescription:onStartHandler:completion:",
+              t, &oForward, ^(id me, id msgs, id from, id to, BOOL loc, BOOL hide, id start, id done) {
+        SEL s = NSSelectorFromString(@"forwardMessages:from:to:convertToCustomLocation:hideAttachmentDescription:onStartHandler:completion:");
+        if (gPassing) { ((F)oForward)(me, s, msgs, from, to, loc, hide, start, done); return; }
+        askForward(^{ ((F)oForward)(me, s, msgs, from, to, loc, hide, start, done); });
+    });
+    n += hook(c, @"forwardMessagesWithUids:from:to:convertToCustomLocation:hideAttachmentDescription:onStartHandler:completion:",
+              t, &oForwardUids, ^(id me, id uids, id from, id to, BOOL loc, BOOL hide, id start, id done) {
+        SEL s = NSSelectorFromString(@"forwardMessagesWithUids:from:to:convertToCustomLocation:hideAttachmentDescription:onStartHandler:completion:");
+        if (gPassing) { ((F)oForwardUids)(me, s, uids, from, to, loc, hide, start, done); return; }
+        askForward(^{ ((F)oForwardUids)(me, s, uids, from, to, loc, hide, start, done); });
+    });
     return n;
 }
 
@@ -246,7 +366,7 @@ void UInstallConfirm(void) {
     if (UPref(@"confirm.call") || UPref(@"confirm.video"))
         ULOG(@"confirm: calls hooked (%d of 5)", hookCalls());
     if (UPref(@"confirm.send"))
-        ULOG(@"confirm: send hooked (%d of 6)", hookSend());
+        { ULOG(@"confirm: send hooked (%d of 14)", hookSend()); ULOG(@"confirm: forward hooked (%d of 2)", hookForward()); }
     if (UPref(@"confirm.react"))
         ULOG(@"confirm: reactions hooked (%d of 1)", hookReactions());
 }
