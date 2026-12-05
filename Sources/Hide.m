@@ -751,6 +751,20 @@ static void hideChatGPT(void) {
     n += NeverShow(Cls(@"ViberAIOnboarding.AIOnboardingStartScreenPresentationManagerImpl"));
     n += Force(Cls(@"ViberAIOnboarding.ChatGPTTabMultiConsentControllerImpl"),
                @[@"isEligibleForExperiment", @"shouldShowChatGPTTabMultiConsent"], NO);
+    // AI Remix ("Powered by ChatGPT" image styles): the "Create your own Remix Image"
+    // sheet and the "Perfect it" style bar in the media editor, the Remix buttons in
+    // chats and the birthday Remix banner. Viber asks this checker before showing any
+    // of them.
+    Class remix = Cls(@"ViberAIRemix.AIRemixAvailabilityCheckerImpl");
+    n += Force(remix, @[@"shouldDisplayAIRemixSetting", @"shouldShowImageRemixCTA", @"imageRemixButtonAvailable",
+                        @"getImageRemixResultButtonAvailable", @"isFlagEnabled", @"isBirthdayRemixFeatureEnabled",
+                        @"isBirthdayBottomBannerEnabled"], NO);
+    for (NSString *sel in @[@"shouldDisplayAIRemixOnMediaEdit:", @"isBirthdayRemixAvailableWithConversation:",
+                            @"isConversationEligibleForImageRemixWithConversation:",
+                            @"isMessageAvailableForImageRemixWithMessage:"])
+        n += UReplace(remix, NSSelectorFromString(sel), NO, ^BOOL(id me, id arg) { return NO; }) ? 1 : 0;
+    n += UReplace(Cls(@"ViberAIRemix.AIRemixFTUECoordinatorImpl"), NSSelectorFromString(@"startWithEntryPoint:conversation:"),
+                  NO, ^(id me, long long entry, id conversation) {}) ? 1 : 0;
     // Campaign that opens the ChatGPT chat and sends a first message.
     n += UReplace(Cls(@"VIBUIManager"), NSSelectorFromString(@"openAndSendCampaignMessage:completion:"), NO,
                   ^(id me, NSString *msg, void (^done)(BOOL)) { if (done) done(NO); }) ? 1 : 0;
