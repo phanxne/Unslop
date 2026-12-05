@@ -19,7 +19,7 @@ Last updated: 2026-12-05
 
 | Name | Status | Notes |
 |---|---|---|
-| Unslop enabled | Untested | Master switch, on by default. Off: from the next launch Viber runs unchanged; only the settings button (and the development touch lock) is installed, so Unslop can be turned back on. The Siri stub and app group fallback still run, since a re-signed Viber cannot start without them. |
+| Unslop enabled | Works | Master switch, on by default. Off: from the next launch Viber runs unchanged; only the settings button (and the development touch lock) is installed, so Unslop can be turned back on. The Siri stub and app group fallback still run, since a re-signed Viber cannot start without them. Verified on a signed-in device: while off, Viber looks and behaves as stock with only the settings button; switching it back on brings every hook back at the next launch. |
 
 ## Clean up
 
@@ -114,7 +114,7 @@ Kept on this phone only (`Library/Application Support/Unslop/History.plist`, inc
 | Feature | Status | Notes |
 |---|---|---|
 | Settings button | Works | Gear button floating above the tab bar opens Unslop settings. |
-| Safe mode | Untested | Crash-loop protection. Each launch is counted and the count is cleared after 15 seconds in the foreground, when you leave Viber, or after a background launch. After 3 launches in a row that end before that, the next launch switches Unslop off, installs no hooks (settings button only) and asks "Turn Unslop back on" / "Keep off". Test with the launch argument `-unslop.safemode YES`. |
+| Safe mode | Works | Crash-loop protection. Each launch is counted and the count is cleared after 15 seconds in the foreground, when you leave Viber, or after a background launch. After 3 launches in a row that end before that, the next launch switches Unslop off, installs no hooks (settings button only) and asks "Turn Unslop back on" / "Keep off". Test with the launch argument `-unslop.safemode YES`. Verified on a signed-in device with that argument: Viber starts stock with the alert; "Keep off" keeps Unslop off on later launches without asking again. |
 | Sign-in / activation | Works | Needs the push-enabled signing below. Without it, Viber refuses to activate. |
 | Push-enabled signing (`APS_ENV`) | Works | `resign.sh` adds `aps-environment` when `APS_ENV` is set. Needs an explicit App ID profile with Push. Activation works with it; whether message notifications arrive is not verified. |
 | App group fallback | Works | Redirects Viber's shared container into the app's own sandbox. |
