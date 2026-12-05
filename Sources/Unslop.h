@@ -10,13 +10,16 @@
 void UPrefsRegister(void);
 BOOL UPref(NSString *key);
 void UPrefSet(NSString *key, BOOL value);
+NSString *UPrefString(NSString *key);              // nil when unset
+void UPrefSetString(NSString *key, NSString *value);
 
 // Runtime method replacement helper (instance or class method).
 BOOL UReplace(Class c, SEL s, BOOL meta, id block);
 
 // Settings screen.
 void UPresentSettings(void);
-void UInstallSettingsGesture(UITabBarController *tbc);
+void UInstallSettingsGesture(UITabBarController *tbc);   // fallback only, when the Settings row is missing
+void UInstallSettingsRow(void);    // "Unslop" row at the end of Viber's Settings screen
 
 // Falls back to an in-sandbox folder when the app-group entitlement is missing.
 void UInstallAppGroupFallback(void);
@@ -63,4 +66,10 @@ void UImportSettings(UIViewController *from);
 
 // Native look.
 void UInstallTheme(void);
+void UInstallNativeAssets(void);   // SF fonts and SF Symbols (Native.m), part of Native look
+// Accent color: "viber" (unchanged), a preset ID ("blue", "indigo", ...) or "#RRGGBB".
+NSString *UAccentID(void);
+NSArray<NSArray *> *UAccentPresets(void);   // @[id, name, UIColor], Viber first
+UIColor *UAccentColorFor(NSString *accentID);
+NSString *UAccentNameFor(NSString *accentID);
 UIColor *UMapBubbleColor(UIColor *c);   // exposed for tests

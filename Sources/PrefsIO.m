@@ -30,7 +30,8 @@ static NSDictionary<NSString *, NSString *> *Schema(void) {
     // Tab bar layout (see Tabs.m).
     [s addEntriesFromDictionary:@{@"unslop.tabs.order": @"strings", @"unslop.tabs.removed": @"strings",
                                   @"unslop.tabs.start": @"string", @"unslop.tabs.hideLabels": @"bool",
-                                  @"unslop.tabs.titles": @"map", @"unslop.tabs.icons": @"map"}];
+                                  @"unslop.tabs.titles": @"map", @"unslop.tabs.icons": @"map",
+                                  @"unslop.theme.accent": @"string"}];
     for (NSString *k in s.allKeys) if (excluded(k)) [s removeObjectForKey:k];
     return s;
 }

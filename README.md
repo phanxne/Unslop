@@ -14,9 +14,10 @@ Unslop is a small runtime tweak (a plain dylib, no Substrate or jailbreak needed
 | Tabs | Hides Explore, Stories, Marketplace, ChatGPT, Dating and Viber Pay tabs. Chats, Calls and More stay |
 | Promos | Blocks remote promo banners and the ChatGPT login footer |
 | Typing | Hides incoming typing / recording indicators (display only) |
-| Native look | System navigation/tab bars, system accent instead of Viber purple, system fonts and colors on the chat list (Light/Dark aware) |
-| Native chat | Flat, borderless bubbles in system blue / neutral gray (Viber purple and gradients removed), rounded capsule input field |
-| Settings | Native settings screen to toggle every feature |
+| Native look | System bars, SF Pro fonts and SF Symbols in place of Viber's fonts and icons, system colors (Light/Dark aware) |
+| Native chat | Flat, borderless bubbles in the accent color / neutral gray (gradients removed), plain system background, rounded capsule input field |
+| Accent color | Viber purple, any iOS system color or a custom color for buttons, links, badges and icons |
+| Settings | Native settings, grouped by category like the iOS Settings app |
 
 Unslop controls what your own Viber client sends and shows, including privacy options Viber sells in Viber Plus (planned, see [FEATURES.md](FEATURES.md)). It does not fake a paid subscription or unlock paid content that Viber delivers from its servers, such as sticker packs, Viber Out or eSIM.
 
@@ -24,7 +25,7 @@ Tested target: Viber 29.6.0 (iOS 16.4+). Other versions may work, but class name
 
 ## Settings
 
-Tap the gear button above the tab bar to open Unslop settings. Every feature has a switch; changes apply after you relaunch Viber (the screen has a Quit button).
+Open Viber's own Settings (More > Settings) and tap **Unslop** at the end of the list. Features are grouped into categories, each with its own switches; changes apply after you relaunch Viber (the first screen has a Quit button).
 
 [FEATURES.md](FEATURES.md) lists every feature, built and planned, with how well each one works.
 

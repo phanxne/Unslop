@@ -19,9 +19,9 @@ Last updated: 2026-12-05
 
 | Name | Status | Notes |
 |---|---|---|
-| Unslop enabled | Works | Master switch, on by default. Off: from the next launch Viber runs unchanged; only the settings button (and the development touch lock) is installed, so Unslop can be turned back on. The Siri stub and app group fallback still run, since a re-signed Viber cannot start without them. Verified on a signed-in device: while off, Viber looks and behaves as stock with only the settings button; switching it back on brings every hook back at the next launch. |
+| Unslop enabled | Works | Master switch, on by default. Off: from the next launch Viber runs unchanged; only the Unslop row in Viber's Settings (and the development touch lock) is installed, so Unslop can be turned back on. The Siri stub and app group fallback still run, since a re-signed Viber cannot start without them. Verified on a signed-in device: while off, Viber looks and behaves as stock with only the Unslop row in its Settings, which still opens Unslop; switching it back on brings every hook back at the next launch. |
 
-## Clean up
+## Clean Up
 
 | Name | Status | Notes |
 |---|---|---|
@@ -38,7 +38,7 @@ Last updated: 2026-12-05
 | Hide camera button | Works | Hides the camera button at the top of Chats (hidden bar item, no gap, no camera tip) and removes the camera button from the chat input bar (both input field designs). Verified on a signed-in device: no camera button at the top of Chats or in the chat input bar. Not yet checked whether Viber then lists the camera in the input bar's + menu. |
 | Skip profile prompt | Partial | Viber's launch sequence is told not to show the "Profile info / Enter your details" screen (no prompt at launch, verified on a signed-in device). Nothing is filled in or sent and profile data is unchanged. Not yet verified for the screen right after a fresh sign-in. |
 
-## Tabs
+## Tab Bar
 
 | Name | Status | Notes |
 |---|---|---|
@@ -76,30 +76,25 @@ Kept on this phone only (`Library/Application Support/Unslop/History.plist`, inc
 | Keep deleted messages | Untested | When a contact or group member deletes a message for everyone, the incoming delete event is noted, and Viber's step that applies it to the local database is told the message does not exist, so it changes nothing. The message stays, with "🗑 Deleted" before the time in its bubble. Only messages you received are kept; your own messages and your own deletions behave normally. Viber still acknowledges the delete to the server as usual. Tied to Viber 29.6.0: the apply step is matched by its exact code location and the feature turns itself off (logged as missing) on any other build. Not covered: communities and channels. Not yet verified on a device: that the message stays and the marker shows (it may need the chat to be reopened). |
 | Keep edit history | Untested | Before Viber replaces the text of a received message with an edited one, the earlier text is saved. Long-press the message and choose "Edit history" to see earlier versions with times. Edits of your own messages are not recorded. Not yet verified on a device: that edits are recorded and the menu item appears and opens. |
 | Keep disappearing messages | Untested | Viber deletes expired timed messages after looking up messages whose timer has passed. That lookup leaves out received messages, so they stay, with "⏱ Expired" before the time in their bubble. Your own timed messages still disappear. Not covered: secret chats. Not yet verified on a device: that expired messages stay visible in the chat (Viber's bubble may still hide them) and the marker shows. |
+| Transcribe voice messages | Planned | Viber Plus "voice to text" uses Viber's server. Unslop can do its own on-device transcription with Apple's Speech framework. |
+| Voice changer | Planned | Viber Plus voice effects for voice messages. Needs recon of whether the effects are applied on the device. |
 
 ## Appearance
 
 | Name | Status | Notes |
 |---|---|---|
-| Native look | Works | System bars and chat list fonts and colors. Verified on a signed-in device. |
-| Native chat | Works | Flat system-style bubbles, rounded input field. Verified on a signed-in device. |
-| System accent | Works | System blue instead of Viber purple. Viber's purples are built in code, so Unslop moves every color in Viber's purple range to blue as it is created (Viber's main purple lands on system blue, other shades keep their distance), recolors small icons whose purple is baked into the image, and hue-shifts the animated camera button on Chats. Large images such as illustrations and photos are left alone. Verified on a signed-in device: Chats (filters, badges, top buttons, tab bar), Calls, a chat, Unslop's settings. |
+| Native look | Partial | System bars and chat list colors. Every font Viber asks for by name becomes SF Pro (SF Mono for monospaced fonts) at the same size and weight; emoji and icon fonts are left alone. Viber's icons are replaced by the matching SF Symbol, drawn in the original icon's size and color so layouts and Viber's light and dark colors stay right (about 190 icons). Verified on a signed-in device: tab bar, Chats header and chat list, More screen, Viber's Settings screen, chat header, chat bar and attachment menu, message actions. Not covered yet: icons on less used screens (chat info, call details, Explore, media viewer) keep Viber's art until they are added; the delivered and seen double ticks stay, since SF Symbols has no double tick. The launch argument `-unslop.iconlog YES` logs every icon that has no symbol yet. |
+| Native chat | Works | Flat system-style bubbles, rounded input field, plain system background instead of Viber's chat wallpapers. Verified on a signed-in device. |
+| Accent color | Works | Viber (its own purple, unchanged), the iOS system colors (Blue, the default, Indigo, Purple, Pink, Red, Orange, Yellow, Green, Mint, Teal, Cyan, Graphite) or any color from the system color picker. Viber's purples are built in code, so Unslop moves every color in Viber's purple range to the accent as it is created (Viber's main purple lands on the accent, other shades keep their distance), recolors small icons whose purple is baked into the image, and hue-shifts the animated camera button on Chats. Large images such as illustrations and photos are left alone. Replaces the old System accent switch: off there becomes Viber, on becomes Blue. Verified on a signed-in device: Blue, Green, a custom color and Viber after relaunch (Chats header, camera button, tab bar, More screen icons, switches). |
 | App icon… | Works | Viber Plus "unique app icons". The alternate icons ship inside Viber and are listed in its Info.plist, so Unslop shows them all (Default plus each named icon, with real-color previews) and switches with the system alternate-icon API; iOS shows its own short notice. Nothing is downloaded. Verified on a signed-in device: changed to another icon and back to Default. |
 
-## Chats
+## Backup & Restore
 
 | Name | Status | Notes |
 |---|---|---|
 | Back up chats… | Partial | Round-trip test passes in the Simulator (`make test-backup`). Not re-tested on a device since the WAL fix. |
 | Restore chats… | Partial | Same as above. Staged and applied on the next launch, before Viber opens its data. |
-| Transcribe voice messages | Planned | Viber Plus "voice to text" uses Viber's server. Unslop can do its own on-device transcription with Apple's Speech framework. |
-| Voice changer | Planned | Viber Plus voice effects for voice messages. Needs recon of whether the effects are applied on the device. |
-
-## Settings
-
-| Name | Status | Notes |
-|---|---|---|
-| Export settings… | Works | Saves every Unslop switch and the tab bar layout to `Unslop Settings.json` and opens the share sheet. Leaves out companion mode, touch lock and backup state. Verified on a signed-in device: saved to Files. |
+| Export settings… | Works | Saves every Unslop switch, the accent color and the tab bar layout to `Unslop Settings.json` and opens the share sheet. Leaves out companion mode, touch lock and backup state. Verified on a signed-in device: saved to Files. |
 | Import settings… | Works | Picks a JSON file, checks format, version, known keys and types, asks "Import settings?" with a count, writes them, refreshes the settings screen and offers to quit Viber. Unknown or excluded keys are skipped. Verified on a signed-in device: a changed switch came back from the exported file. |
 
 ## Other buttons
@@ -113,8 +108,9 @@ Kept on this phone only (`Library/Application Support/Unslop/History.plist`, inc
 
 | Feature | Status | Notes |
 |---|---|---|
-| Settings button | Works | Gear button floating above the tab bar opens Unslop settings. |
-| Safe mode | Works | Crash-loop protection. Each launch is counted and the count is cleared after 15 seconds in the foreground, when you leave Viber, or after a background launch. After 3 launches in a row that end before that, the next launch switches Unslop off, installs no hooks (settings button only) and asks "Turn Unslop back on" / "Keep off". Test with the launch argument `-unslop.safemode YES`. Verified on a signed-in device with that argument: Viber starts stock with the alert; "Keep off" keeps Unslop off on later launches without asking again. |
+| Unslop row in Settings | Works | An "Unslop" row at the end of Viber's own Settings screen opens Unslop's settings inside Viber's navigation. Installed even when Unslop is off or in safe mode. Only if Viber's Settings screen is not found (a Viber update renamed it) does a floating gear button above the tab bar appear instead. Verified on a signed-in device: the row is there and opens Unslop, with Unslop on and off. |
+| Settings categories | Works | Unslop's settings are grouped like the iOS Settings app: Clean Up, Tab Bar, Confirmations, Privacy, Messages, Appearance and Backup & Restore, each with an SF Symbol icon, plus the master switch, Quit Viber and About on the first screen. Verified on a signed-in device. |
+| Safe mode | Works | Crash-loop protection. Each launch is counted and the count is cleared after 15 seconds in the foreground, when you leave Viber, or after a background launch. After 3 launches in a row that end before that, the next launch switches Unslop off, installs no hooks (the Unslop row in Settings only) and asks "Turn Unslop back on" / "Keep off". Test with the launch argument `-unslop.safemode YES`. Verified on a signed-in device with that argument: Viber starts stock with the alert; "Keep off" keeps Unslop off on later launches without asking again. |
 | Sign-in / activation | Works | Needs the push-enabled signing below. Without it, Viber refuses to activate. |
 | Push-enabled signing (`APS_ENV`) | Works | `resign.sh` adds `aps-environment` when `APS_ENV` is set. Needs an explicit App ID profile with Push. Activation works with it; whether message notifications arrive is not verified. |
 | App group fallback | Works | Redirects Viber's shared container into the app's own sandbox. |

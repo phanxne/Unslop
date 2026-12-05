@@ -30,3 +30,12 @@ BOOL UPref(NSString *key) { return [NSUserDefaults.standardUserDefaults boolForK
 void UPrefSet(NSString *key, BOOL value) {
     [NSUserDefaults.standardUserDefaults setBool:value forKey:K(key)];
 }
+
+NSString *UPrefString(NSString *key) {
+    id v = [NSUserDefaults.standardUserDefaults objectForKey:K(key)];
+    return [v isKindOfClass:NSString.class] ? v : nil;
+}
+
+void UPrefSetString(NSString *key, NSString *value) {
+    [NSUserDefaults.standardUserDefaults setObject:value forKey:K(key)];
+}

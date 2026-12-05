@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native settings screen: inset-grouped list, system switches, Dynamic Type.
+// Unslop settings: a native inset-grouped list, split into categories like the iOS
+// Settings app. Opened from an "Unslop" row in Viber's own Settings screen.
 #import "Unslop.h"
 #import <objc/runtime.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
@@ -8,86 +9,166 @@ static NSString *const kRepoURL = @"https://github.com/phanxne/Unslop";
 
 @interface USection : NSObject
 @property NSString *title, *footer;
-@property NSArray<NSDictionary *> *rows;   // @{title, detail, key} or @{title, action}
+@property NSArray<NSDictionary *> *rows;
 @end
 @implementation USection @end
 
+// Row kinds:
+//   switch:   @{title, detail, key}
+//   action:   @{title, action}
+//   category: @{title, symbol, tint, sections}  (pushes a list of its own)
+//   info:     @{title, value}
 static USection *sec(NSString *t, NSString *f, NSArray *rows) {
     USection *s = USection.new; s.title = t; s.footer = f; s.rows = rows; return s;
 }
 static NSDictionary *tog(NSString *t, NSString *d, NSString *k) { return @{@"title": t, @"detail": d ?: @"", @"key": k}; }
+static NSDictionary *act(NSString *t, NSString *a) { return @{@"title": t, @"action": a}; }
+static NSDictionary *cat(NSString *t, NSString *sym, UIColor *tint, NSArray *sections) {
+    return @{@"title": t, @"symbol": sym, @"tint": tint, @"sections": sections};
+}
+static NSDictionary *catAction(NSString *t, NSString *sym, UIColor *tint, NSString *a) {
+    return @{@"title": t, @"symbol": sym, @"tint": tint, @"action": a};
+}
+
+static NSString *const kApplyNote = @"Changes apply the next time Viber launches.";
+
+static NSArray<USection *> *rootSections(void) {
+    NSArray *cleanUp = @[
+        sec(@"Ads and Promos", nil, @[
+            tog(@"Remove ads", @"Chat list, inbox and in-view ads", @"ads"),
+            tog(@"Remove promos", @"Banners and upsell nags", @"promos"),
+            tog(@"Skip profile prompt", @"Don't ask for profile details at launch", @"skipprofile")]),
+        sec(@"Viber Features", @"Hidden from tabs, menus, Settings and banners.", @[
+            tog(@"Hide ChatGPT", @"Tab, chats, search and banners", @"hide.chatgpt"),
+            tog(@"Hide Viber Dating", @"Tab, More row, heart button, banners", @"hide.dating"),
+            tog(@"Hide Viber Out", @"More row and call upsells", @"hide.out"),
+            tog(@"Hide Viber Plus", @"More row and premium upsells", @"hide.plus"),
+            tog(@"Hide Viber eSIM", @"More row", @"hide.esim"),
+            tog(@"Hide Business Account", @"More row", @"hide.business")]),
+        sec(@"Chats", kApplyNote, @[
+            tog(@"Hide call buttons", @"Voice and video call buttons in chats", @"hide.callbuttons"),
+            tog(@"Hide camera button", @"Camera button in the chat bar and Chats", @"hide.camerabutton"),
+            tog(@"Hide typing indicators", @"Incoming typing and recording", @"typing")])];
+    NSArray *confirm = @[
+        sec(nil, [@"Ask before the action happens. " stringByAppendingString:kApplyNote], @[
+            tog(@"Confirm calls", nil, @"confirm.call"),
+            tog(@"Confirm video calls", nil, @"confirm.video"),
+            tog(@"Confirm sending messages", nil, @"confirm.send"),
+            tog(@"Confirm reactions", nil, @"confirm.react")])];
+    NSArray *privacy = @[
+        sec(@"What Others See", @"Changes what your contacts see. Your own app still shows everything.", @[
+            tog(@"Allow screenshots", @"No screenshot notice in disappearing chats", @"priv.screenshots"),
+            tog(@"Don't send typing", @"Others don't see you typing", @"priv.typing"),
+            tog(@"Hide online status", @"Others don't see you online or your last seen", @"priv.online")]),
+        sec(@"Seen", kApplyNote, @[
+            tog(@"Don't send seen", @"Read messages without seen receipts", @"priv.seen"),
+            tog(@"Send seen when I reply", @"Mark a chat seen when you send or react in it", @"priv.seen.onreply"),
+            act(@"Seen exceptions…", @"seenexceptions")])];
+    NSArray *messages = @[
+        sec(nil, [@"Kept on this phone only. Nothing is sent. " stringByAppendingString:kApplyNote], @[
+            tog(@"Keep deleted messages", @"Messages others delete stay, marked as deleted", @"keep.deleted"),
+            tog(@"Keep edit history", @"See earlier versions of edited messages", @"keep.edits"),
+            tog(@"Keep disappearing messages", @"Timed messages stay on this phone", @"keep.disappearing")])];
+    NSArray *appearance = @[
+        sec(nil, @"System fonts, SF Symbols, system bars and colors, so Viber follows Light, Dark and the rest of iOS.", @[
+            tog(@"Native look", @"System fonts, icons and bars", @"theme.native"),
+            tog(@"Native chat", @"Flat system-style bubbles, rounded input field", @"theme.chat")]),
+        sec(nil, kApplyNote, @[
+            act(@"Accent color", @"accent"),
+            act(@"App icon…", @"appicon")])];
+    NSArray *backup = @[
+        sec(@"Chats", @"A re-signed Viber cannot use Viber's iCloud backup. Save a backup file to Files, iCloud Drive or AirDrop, and restore it after a reinstall. Restore works on the same phone and Apple ID.", @[
+            act(@"Back up chats…", @"backup"),
+            act(@"Restore chats…", @"restore")]),
+        sec(@"Unslop Settings", nil, @[
+            act(@"Export settings…", @"export"),
+            act(@"Import settings…", @"import")])];
+    return @[
+        sec(nil, @"Off: Viber runs unchanged and only the Unslop row in Settings stays. Applies the next time Viber launches.", @[
+            tog(@"Unslop enabled", nil, @"enabled")]),
+        sec(nil, nil, @[
+            cat(@"Clean Up", @"sparkles", UIColor.systemOrangeColor, cleanUp),
+            catAction(@"Tab Bar", @"dock.rectangle", UIColor.systemBlueColor, @"edittabs"),
+            cat(@"Confirmations", @"checkmark.circle.fill", UIColor.systemGreenColor, confirm),
+            cat(@"Privacy", @"hand.raised.fill", UIColor.systemIndigoColor, privacy),
+            cat(@"Messages", @"bubble.left.and.bubble.right.fill", UIColor.systemTealColor, messages),
+            cat(@"Appearance", @"paintbrush.fill", UIColor.systemPinkColor, appearance)]),
+        sec(nil, nil, @[
+            cat(@"Backup & Restore", @"externaldrive.fill", UIColor.systemGrayColor, backup)]),
+        sec(nil, kApplyNote, @[
+            act(@"Quit Viber", @"quit")]),
+        sec(@"About", nil, @[
+            @{@"title": @"Version", @"value": @"1.0"},
+            act(@"Source code", @"source")]),
+    ];
+}
+
+// iOS Settings style icon: a white SF Symbol on a rounded square of a system color.
+static UIImage *tileIcon(NSString *symbol, UIColor *tint, UITraitCollection *traits) {
+    CGFloat side = 29;
+    UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:16 weight:UIImageSymbolWeightMedium];
+    UIImage *glyph = [[UIImage systemImageNamed:symbol withConfiguration:cfg] imageWithTintColor:UIColor.whiteColor
+                                                                                  renderingMode:UIImageRenderingModeAlwaysOriginal];
+    UIColor *fill = [tint resolvedColorWithTraitCollection:traits];
+    UIGraphicsImageRendererFormat *fmt = [UIGraphicsImageRendererFormat formatForTraitCollection:traits];
+    UIImage *img = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(side, side) format:fmt]
+        imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+            [fill setFill];
+            [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, side, side) cornerRadius:6.5] fill];
+            CGSize g = glyph.size;
+            CGFloat k = MIN(1, MIN(20 / g.width, 20 / g.height));
+            CGSize d = CGSizeMake(g.width * k, g.height * k);
+            [glyph drawInRect:CGRectMake((side - d.width) / 2, (side - d.height) / 2, d.width, d.height)];
+        }];
+    return UKeepImageColors(img);
+}
+
+#pragma mark - list screen
 
 @interface USettingsController : UITableViewController <UIDocumentPickerDelegate>
 @property NSArray<USection *> *sections;
+- (instancetype)initWithTitle:(NSString *)title sections:(NSArray<USection *> *)sections;
+@end
+
+@interface UAccentController : UITableViewController <UIColorPickerViewControllerDelegate>
 @end
 
 @implementation USettingsController
 
-- (instancetype)init {
+- (instancetype)initWithTitle:(NSString *)title sections:(NSArray<USection *> *)sections {
     if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) {
-        self.title = @"Unslop";
-        self.sections = @[
-            sec(nil, @"Off: Viber runs unchanged and only the settings button stays. Applies the next time Viber launches.", @[
-                tog(@"Unslop enabled", nil, @"enabled")]),
-            sec(@"Clean up", nil, @[
-                tog(@"Remove ads", @"Chat list, inbox and in-view ads", @"ads"),
-                tog(@"Remove promos", @"Banners and upsell nags", @"promos"),
-                tog(@"Hide typing indicators", @"Incoming typing and recording", @"typing"),
-                tog(@"Hide ChatGPT", @"Tab, chats, search and banners", @"hide.chatgpt"),
-                tog(@"Hide Viber Dating", @"Tab, More row, heart button, banners", @"hide.dating"),
-                tog(@"Hide Viber Out", @"More row and call upsells", @"hide.out"),
-                tog(@"Hide Viber Plus", @"More row and premium upsells", @"hide.plus"),
-                tog(@"Hide Viber eSIM", @"More row", @"hide.esim"),
-                tog(@"Hide Business Account", @"More row", @"hide.business"),
-                tog(@"Hide call buttons", @"Voice and video call buttons in chats", @"hide.callbuttons"),
-                tog(@"Hide camera button", @"Camera button in the chat bar and Chats", @"hide.camerabutton"),
-                tog(@"Skip profile prompt", @"Don't ask for profile details at launch", @"skipprofile")]),
-            sec(@"Tabs", nil, @[
-                @{@"title": @"Edit tab bar…", @"action": @"edittabs"}]),
-            sec(@"Confirmations", @"Ask before the action happens.", @[
-                tog(@"Confirm calls", nil, @"confirm.call"),
-                tog(@"Confirm video calls", nil, @"confirm.video"),
-                tog(@"Confirm sending messages", nil, @"confirm.send"),
-                tog(@"Confirm reactions", nil, @"confirm.react")]),
-            sec(@"Privacy", @"Changes what your contacts see. Your own app still shows everything.", @[
-                tog(@"Allow screenshots", @"No screenshot notice in disappearing chats", @"priv.screenshots"),
-                tog(@"Don't send typing", @"Others don't see you typing", @"priv.typing"),
-                tog(@"Hide online status", @"Others don't see you online or your last seen", @"priv.online"),
-                tog(@"Don't send seen", @"Read messages without seen receipts", @"priv.seen"),
-                tog(@"Send seen when I reply", @"Mark a chat seen when you send or react in it", @"priv.seen.onreply"),
-                @{@"title": @"Seen exceptions…", @"action": @"seenexceptions"}]),
-            sec(@"Messages", @"Kept on this phone only. Nothing is sent.", @[
-                tog(@"Keep deleted messages", @"Messages others delete stay, marked as deleted", @"keep.deleted"),
-                tog(@"Keep edit history", @"See earlier versions of edited messages", @"keep.edits"),
-                tog(@"Keep disappearing messages", @"Timed messages stay on this phone", @"keep.disappearing")]),
-            sec(@"Appearance", @"Uses system colors, fonts and bars so Viber follows Light, Dark and Dynamic Type.", @[
-                tog(@"Native look", @"System bars and chat list styling", @"theme.native"),
-                tog(@"Native chat", @"Flat system-style bubbles, rounded input field", @"theme.chat"),
-                tog(@"System accent", @"Replace Viber purple with system blue", @"theme.tint"),
-                @{@"title": @"App icon…", @"action": @"appicon"}]),
-            sec(@"Chats", @"A re-signed Viber cannot use Viber's iCloud backup. Save a backup file to Files, iCloud Drive or AirDrop, and restore it after a reinstall. Restore works on the same phone and Apple ID.", @[
-                @{@"title": @"Back up chats…", @"action": @"backup"},
-                @{@"title": @"Restore chats…", @"action": @"restore"}]),
-            sec(@"Settings", nil, @[
-                @{@"title": @"Export settings…", @"action": @"export"},
-                @{@"title": @"Import settings…", @"action": @"import"}]),
-            sec(nil, @"Changes apply the next time Viber launches.", @[
-                @{@"title": @"Quit Viber", @"action": @"quit"}]),
-            sec(@"About", nil, @[
-                @{@"title": @"Version", @"detail": @"1.0"},
-                @{@"title": @"Source code", @"action": @"source"}]),
-        ];
+        self.title = title;
+        self.sections = sections;
     }
     return self;
 }
 
+- (instancetype)init { return [self initWithTitle:@"Unslop" sections:rootSections()]; }
+
+- (BOOL)isModalRoot {
+    return self.navigationController.viewControllers.firstObject == self && self.navigationController.presentingViewController;
+}
+
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.navigationController.navigationBar.prefersLargeTitles = YES;
-    self.navigationItem.rightBarButtonItem =
-        [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
-                                                      target:self action:@selector(done)];
+    // Large titles only in Unslop's own sheet; pushed inside Viber, its navigation bar stays as it is.
+    if (self.isModalRoot) {
+        self.navigationController.navigationBar.prefersLargeTitles = YES;
+        self.navigationItem.rightBarButtonItem =
+            [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(done)];
+    }
 }
+
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    [self.tableView reloadData];   // the accent row shows the color chosen on its screen
+}
+
+- (void)traitCollectionDidChange:(UITraitCollection *)previous {
+    [super traitCollectionDidChange:previous];
+    if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previous]) [self.tableView reloadData];
+}
+
 - (void)done { [self dismissViewControllerAnimated:YES completion:nil]; }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return self.sections.count; }
@@ -97,13 +178,25 @@ static NSDictionary *tog(NSString *t, NSString *d, NSString *k) { return @{@"tit
 
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
     NSDictionary *row = self.sections[ip.section].rows[ip.row];
+    NSString *key = row[@"key"], *action = row[@"action"], *value = row[@"value"];
+    BOOL accent = [action isEqual:@"accent"];
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
-    UIListContentConfiguration *cfg = cell.defaultContentConfiguration;
+    UIListContentConfiguration *cfg = (value || accent) ? UIListContentConfiguration.valueCellConfiguration
+                                                        : cell.defaultContentConfiguration;
     cfg.text = row[@"title"];
     NSString *detail = row[@"detail"];
     if (detail.length) { cfg.secondaryText = detail; cfg.secondaryTextProperties.color = UIColor.secondaryLabelColor; }
-    NSString *key = row[@"key"], *action = row[@"action"];
-    if (key) {
+    if (row[@"symbol"]) {
+        cfg.image = tileIcon(row[@"symbol"], row[@"tint"], tv.traitCollection);
+        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    }
+    if (value) {
+        cfg.secondaryText = value;
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    } else if (accent) {
+        cfg.secondaryText = UAccentNameFor(UAccentID());
+        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    } else if (key) {
         UISwitch *sw = UISwitch.new;
         sw.on = UPref(key);
         [sw addAction:[UIAction actionWithHandler:^(UIAction *a) {
@@ -119,13 +212,11 @@ static NSDictionary *tog(NSString *t, NSString *d, NSString *k) { return @{@"tit
     } else if ([action isEqual:@"backup"] || [action isEqual:@"restore"] ||
                [action isEqual:@"export"] || [action isEqual:@"import"]) {
         cfg.textProperties.color = self.view.tintColor;
-    } else if ([action isEqual:@"edittabs"] || [action isEqual:@"appicon"] || [action isEqual:@"seenexceptions"]) {
+    } else if ([action isEqual:@"appicon"] || [action isEqual:@"seenexceptions"]) {
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     } else if ([action isEqual:@"source"]) {
         cfg.textProperties.color = self.view.tintColor;
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-    } else {
-        cell.selectionStyle = UITableViewCellSelectionStyleNone;
     }
     cell.contentConfiguration = cfg;
     return cell;
@@ -133,8 +224,13 @@ static NSDictionary *tog(NSString *t, NSString *d, NSString *k) { return @{@"tit
 
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
     [tv deselectRowAtIndexPath:ip animated:YES];
-    NSString *action = self.sections[ip.section].rows[ip.row][@"action"];
-    if ([action isEqual:@"backup"]) {
+    NSDictionary *row = self.sections[ip.section].rows[ip.row];
+    NSString *action = row[@"action"];
+    if (row[@"sections"]) {
+        [self.navigationController pushViewController:[[USettingsController alloc] initWithTitle:row[@"title"]
+                                                                                        sections:row[@"sections"]]
+                                             animated:YES];
+    } else if ([action isEqual:@"backup"]) {
         [self runBackup];
     } else if ([action isEqual:@"restore"]) {
         UIDocumentPickerViewController *p = [[UIDocumentPickerViewController alloc]
@@ -143,6 +239,9 @@ static NSDictionary *tog(NSString *t, NSString *d, NSString *k) { return @{@"tit
         [self presentViewController:p animated:YES completion:nil];
     } else if ([action isEqual:@"edittabs"]) {
         [self.navigationController pushViewController:UTabEditorController() animated:YES];
+    } else if ([action isEqual:@"accent"]) {
+        [self.navigationController pushViewController:[[UAccentController alloc] initWithStyle:UITableViewStyleInsetGrouped]
+                                             animated:YES];
     } else if ([action isEqual:@"appicon"]) {
         [self.navigationController pushViewController:UAppIconController() animated:YES];
     } else if ([action isEqual:@"seenexceptions"]) {
@@ -203,7 +302,92 @@ static NSDictionary *tog(NSString *t, NSString *d, NSString *k) { return @{@"tit
 }
 @end
 
+#pragma mark - Accent color
+
+static NSString *hexOf(UIColor *c) {
+    CGFloat r, g, b, a;
+    if (![[c resolvedColorWithTraitCollection:[UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleLight]]
+          getRed:&r green:&g blue:&b alpha:&a]) return nil;
+    return [NSString stringWithFormat:@"#%02X%02X%02X", (int)lround(MIN(1, MAX(0, r)) * 255),
+            (int)lround(MIN(1, MAX(0, g)) * 255), (int)lround(MIN(1, MAX(0, b)) * 255)];
+}
+
+// Viber, the iOS system colors, and any color from the system color picker.
+@implementation UAccentController {
+    NSArray<NSArray *> *_presets;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = @"Accent color";
+    _presets = UAccentPresets();
+}
+
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return 3; }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return s == 0 ? 1 : s == 1 ? _presets.count - 1 : 1; }
+- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return s == 1 ? @"System Colors" : nil; }
+- (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
+    if (s == 0) return @"Viber's own purple, left unchanged.";
+    if (s == 2) return @"Buttons, links, badges, outgoing bubbles and Viber's purple icons take this color. Applies the next time Viber launches.";
+    return nil;
+}
+
+- (NSArray *)presetAt:(NSIndexPath *)ip { return ip.section == 0 ? _presets[0] : ip.section == 1 ? _presets[ip.row + 1] : nil; }
+
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
+    UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+    UIListContentConfiguration *cfg = cell.defaultContentConfiguration;
+    NSString *current = UAccentID();
+    NSArray *p = [self presetAt:ip];
+    UIColor *swatch;
+    BOOL selected;
+    if (p) {
+        cfg.text = p[1];
+        swatch = p[2];
+        selected = [current isEqual:p[0]];
+    } else {
+        selected = [current hasPrefix:@"#"];
+        cfg.text = selected ? [NSString stringWithFormat:@"Custom (%@)", current] : @"Custom…";
+        swatch = selected ? UAccentColorFor(current) : nil;
+    }
+    // Tinted through the image view, not imageWithTintColor:, which Accent color recolors.
+    cfg.image = [UIImage systemImageNamed:swatch ? @"circle.fill" : @"paintpalette"];
+    cfg.imageProperties.tintColor = swatch ?: UIColor.secondaryLabelColor;
+    cell.contentConfiguration = cfg;
+    cell.accessoryType = selected ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+    return cell;
+}
+
+- (void)choose:(NSString *)accentID {
+    UPrefSetString(@"theme.accent", accentID);
+    [[UISelectionFeedbackGenerator new] selectionChanged];
+    [self.tableView reloadData];
+}
+
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
+    [tv deselectRowAtIndexPath:ip animated:YES];
+    NSArray *p = [self presetAt:ip];
+    if (p) { [self choose:p[0]]; return; }
+    UIColorPickerViewController *picker = UIColorPickerViewController.new;
+    picker.supportsAlpha = NO;
+    picker.delegate = self;
+    NSString *current = UAccentID();
+    picker.selectedColor = UAccentColorFor([current isEqual:@"viber"] ? @"viber" : current);
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
+// Only a color the user picks is kept; closing the picker without picking changes nothing.
+- (void)colorPickerViewController:(UIColorPickerViewController *)vc didSelectColor:(UIColor *)color continuously:(BOOL)continuously {
+    if (continuously) return;
+    NSString *hex = hexOf(color);
+    if (hex) [self choose:hex];
+}
+
+@end
+
 #pragma mark - presentation
+
+UIViewController *USettingsRoot(void) { return USettingsController.new; }
 
 static UIViewController *topController(void) {
     UIWindow *w = nil;
@@ -226,6 +410,116 @@ void UPresentSettings(void) {
     [top presentViewController:nav animated:YES completion:nil];
 }
 
+#pragma mark - "Unslop" row in Viber's Settings
+
+// One extra section at the end of Viber's Settings list, with a single "Unslop" row
+// that pushes Unslop's settings onto Viber's navigation stack. Viber's own sections
+// keep their numbers, so its code never sees an index it does not know; every table
+// method answers the extra section itself and passes the rest through.
+static BOOL gRowInstalled;
+
+static IMP hookTable(Class c, SEL s, id block) {
+    Method m = class_getInstanceMethod(c, s);
+    if (!m) return NULL;
+    IMP old = method_getImplementation(m);
+    IMP imp = imp_implementationWithBlock(block);
+    // Add on the class itself so a method inherited from SettingsVC is not changed for its other screens.
+    if (!class_addMethod(c, s, imp, method_getTypeEncoding(m))) method_setImplementation(m, imp);
+    return old;
+}
+
+static NSInteger viberSections(id vc, UITableView *tv);
+static NSInteger (*oSections)(id, SEL, UITableView *);
+static NSInteger viberSections(id vc, UITableView *tv) {
+    return oSections(vc, @selector(numberOfSectionsInTableView:), tv);
+}
+
+static UITableViewCell *unslopCell(UITableView *tv) {
+    UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+    UIListContentConfiguration *cfg = cell.defaultContentConfiguration;
+    cfg.text = @"Unslop";
+    // A plain symbol in the text color, like the icons of Viber's own rows.
+    cfg.image = [UIImage systemImageNamed:@"puzzlepiece.extension"];
+    cfg.imageProperties.tintColor = UIColor.labelColor;
+    cell.contentConfiguration = cfg;
+    cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    // Match Viber's row background in its light and dark themes.
+    for (UITableViewCell *v in tv.visibleCells)
+        if (v.backgroundColor && v != cell) { cell.backgroundColor = v.backgroundColor; break; }
+    return cell;
+}
+
+void UInstallSettingsRow(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        Class c = NSClassFromString(@"Viber.SettingsRootVC");
+        if (!c || !class_getInstanceMethod(c, @selector(numberOfSectionsInTableView:)) ||
+            !class_getInstanceMethod(c, @selector(tableView:cellForRowAtIndexPath:))) {
+            ULOG(@"settings row: Viber's Settings screen not found, using the floating button");
+            return;
+        }
+        oSections = (void *)hookTable(c, @selector(numberOfSectionsInTableView:), ^NSInteger(id me, UITableView *tv) {
+            return viberSections(me, tv) + 1;
+        });
+
+        SEL sRows = @selector(tableView:numberOfRowsInSection:);
+        __block NSInteger (*oRows)(id, SEL, id, NSInteger);
+        oRows = (void *)hookTable(c, sRows, ^NSInteger(id me, UITableView *tv, NSInteger s) {
+            return s == viberSections(me, tv) ? 1 : oRows(me, sRows, tv, s);
+        });
+
+        SEL sCell = @selector(tableView:cellForRowAtIndexPath:);
+        __block id (*oCell)(id, SEL, id, id);
+        oCell = (void *)hookTable(c, sCell, ^id(id me, UITableView *tv, NSIndexPath *ip) {
+            return ip.section == viberSections(me, tv) ? unslopCell(tv) : oCell(me, sCell, tv, ip);
+        });
+
+        SEL sSel = @selector(tableView:didSelectRowAtIndexPath:);
+        __block void (*oSel)(id, SEL, id, id);
+        oSel = (void *)hookTable(c, sSel, ^(UIViewController *me, UITableView *tv, NSIndexPath *ip) {
+            if (ip.section != viberSections(me, tv)) { if (oSel) oSel(me, sSel, tv, ip); return; }
+            [tv deselectRowAtIndexPath:ip animated:YES];
+            UIViewController *s = USettingsController.new;
+            if (me.navigationController) [me.navigationController pushViewController:s animated:YES];
+            else UPresentSettings();
+        });
+
+        SEL sWill = @selector(tableView:willDisplayCell:forRowAtIndexPath:);
+        __block void (*oWill)(id, SEL, id, id, id);
+        oWill = (void *)hookTable(c, sWill, ^(id me, UITableView *tv, id cell, NSIndexPath *ip) {
+            if (ip.section != viberSections(me, tv) && oWill) oWill(me, sWill, tv, cell, ip);
+        });
+
+        SEL sHRow = @selector(tableView:heightForRowAtIndexPath:);
+        __block CGFloat (*oHRow)(id, SEL, id, id);
+        oHRow = (void *)hookTable(c, sHRow, ^CGFloat(id me, UITableView *tv, NSIndexPath *ip) {
+            return ip.section == viberSections(me, tv) ? UITableViewAutomaticDimension : oHRow(me, sHRow, tv, ip);
+        });
+
+        // Header and footer: no view, and the spacing of an untitled grouped section.
+        SEL sVH = @selector(tableView:viewForHeaderInSection:), sVF = @selector(tableView:viewForFooterInSection:);
+        __block id (*oVH)(id, SEL, id, NSInteger), (*oVF)(id, SEL, id, NSInteger);
+        oVH = (void *)hookTable(c, sVH, ^id(id me, UITableView *tv, NSInteger s) {
+            return s == viberSections(me, tv) ? nil : oVH(me, sVH, tv, s);
+        });
+        oVF = (void *)hookTable(c, sVF, ^id(id me, UITableView *tv, NSInteger s) {
+            return s == viberSections(me, tv) ? nil : oVF(me, sVF, tv, s);
+        });
+        SEL sHH = @selector(tableView:heightForHeaderInSection:), sHF = @selector(tableView:heightForFooterInSection:);
+        __block CGFloat (*oHH)(id, SEL, id, NSInteger), (*oHF)(id, SEL, id, NSInteger);
+        oHH = (void *)hookTable(c, sHH, ^CGFloat(id me, UITableView *tv, NSInteger s) {
+            return s == viberSections(me, tv) ? 8 : oHH(me, sHH, tv, s);
+        });
+        oHF = (void *)hookTable(c, sHF, ^CGFloat(id me, UITableView *tv, NSInteger s) {
+            return s == viberSections(me, tv) ? 24 : oHF(me, sHF, tv, s);
+        });
+        gRowInstalled = YES;
+        ULOG(@"settings row installed");
+    });
+}
+
+#pragma mark - fallback button
+
 @interface UGestureTarget : NSObject
 + (instancetype)shared;
 - (void)handle;
@@ -235,11 +529,11 @@ void UPresentSettings(void) {
 - (void)handle { UPresentSettings(); }
 @end
 
-// Small floating button above the tab bar opens Unslop. A plain UIButton with
-// touchUpInside, not a gesture on the tab bar itself: the system tab bar has
-// its own long-press/context-menu handling that silently wins any gesture
-// added alongside it, so neither a long-press nor a multi-tap ever arrived.
+// Only when the "Unslop" row could not be added to Viber's Settings (a Viber update
+// renamed the screen): a small floating button above the tab bar opens Unslop instead,
+// so Unslop can always be reached.
 void UInstallSettingsGesture(UITabBarController *tbc) {
+    if (gRowInstalled) return;
     const NSInteger kUnslopButtonTag = 0x05104057;
     for (UIView *v in tbc.view.subviews) if (v.tag == kUnslopButtonTag) return;
     UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -249,8 +543,9 @@ void UInstallSettingsGesture(UITabBarController *tbc) {
     b.backgroundColor = [UIColor.labelColor colorWithAlphaComponent:0.12];
     b.layer.cornerRadius = 18;
     b.tintColor = UIColor.labelColor;
+    b.accessibilityLabel = @"Unslop settings";
     [b setImage:[UIImage systemImageNamed:@"gearshape.fill"] forState:UIControlStateNormal];
     [b addTarget:UGestureTarget.shared action:@selector(handle) forControlEvents:UIControlEventTouchUpInside];
     [tbc.view addSubview:b];
-    ULOG(@"settings button installed");
+    ULOG(@"settings button installed (fallback)");
 }

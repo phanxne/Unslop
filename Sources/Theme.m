@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native look: system bars, system accent, system colors/fonts on the chat list.
+// Native look: system bars, accent color, system colors/fonts on the chat list.
 #import "Unslop.h"
 #import <objc/runtime.h>
 #import <objc/message.h>
@@ -48,12 +48,133 @@ static void applyBars(void) {
     UITabBar.appearance.scrollEdgeAppearance = t;
 }
 
-static void applyTint(UIWindow *w) { w.tintColor = UIColor.systemBlueColor; }
+#pragma mark - Accent color
+
+// Inside a color initializer that already recolored, inner initializers (colorWithRed calls
+// initWithRed) must not recolor again: an accent that is itself in the purple range would
+// move twice. The same guard makes colors that must stay as they are (the accent itself,
+// the accent screen's swatches).
+static __thread int gInColorInit;
+static UIColor *raw(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
+    gInColorInit++;
+    UIColor *c = [UIColor colorWithRed:r green:g blue:b alpha:a];
+    gInColorInit--;
+    return c;
+}
+static UIColor *dyn(uint32_t light, uint32_t dark) {
+    return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *t) {
+        uint32_t c = t.userInterfaceStyle == UIUserInterfaceStyleDark ? dark : light;
+        return raw(((c >> 16) & 0xff) / 255.0, ((c >> 8) & 0xff) / 255.0, (c & 0xff) / 255.0, 1);
+    }];
+}
+
+// Viber first, then the iOS system colors (light and dark values).
+static NSArray<NSArray *> *presetTable(void) {
+    static NSArray *t;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        t = @[@[@"viber", @"Viber", @0x7360F2, @0x7360F2],
+              @[@"blue", @"Blue", @0x007AFF, @0x0A84FF],
+              @[@"indigo", @"Indigo", @0x5856D6, @0x5E5CE6],
+              @[@"purple", @"Purple", @0xAF52DE, @0xBF5AF2],
+              @[@"pink", @"Pink", @0xFF2D55, @0xFF375F],
+              @[@"red", @"Red", @0xFF3B30, @0xFF453A],
+              @[@"orange", @"Orange", @0xFF9500, @0xFF9F0A],
+              @[@"yellow", @"Yellow", @0xFFCC00, @0xFFD60A],
+              @[@"green", @"Green", @0x34C759, @0x30D158],
+              @[@"mint", @"Mint", @0x00C7BE, @0x63E6E2],
+              @[@"teal", @"Teal", @0x30B0C7, @0x40C8E0],
+              @[@"cyan", @"Cyan", @0x32ADE6, @0x64D2FF],
+              @[@"graphite", @"Graphite", @0x8E8E93, @0x98989D]];
+    });
+    return t;
+}
+
+static BOOL parseHex(NSString *s, uint32_t *out) {
+    if (s.length != 7 || ![s hasPrefix:@"#"]) return NO;
+    unsigned v = 0;
+    NSScanner *sc = [NSScanner scannerWithString:[s substringFromIndex:1]];
+    if (![sc scanHexInt:&v] || !sc.isAtEnd) return NO;
+    *out = v; return YES;
+}
+
+NSString *UAccentID(void) {
+    NSString *s = UPrefString(@"theme.accent");
+    uint32_t hex;
+    if (s && parseHex(s, &hex)) return s;
+    for (NSArray *p in presetTable()) if ([p[0] isEqual:s]) return s;
+    return UPref(@"theme.tint") ? @"blue" : @"viber";   // before Accent color: the System accent switch
+}
+
+// Light and dark RGB of an accent ID.
+static BOOL accentRGB(NSString *accentID, uint32_t *light, uint32_t *dark) {
+    if (parseHex(accentID, light)) { *dark = *light; return YES; }
+    for (NSArray *p in presetTable())
+        if ([p[0] isEqual:accentID]) { *light = [p[2] unsignedIntValue]; *dark = [p[3] unsignedIntValue]; return YES; }
+    return NO;
+}
+
+UIColor *UAccentColorFor(NSString *accentID) {
+    uint32_t l, d;
+    if (!accentRGB(accentID, &l, &d)) accentRGB(@"viber", &l, &d);
+    return dyn(l, d);
+}
+
+NSString *UAccentNameFor(NSString *accentID) {
+    for (NSArray *p in presetTable()) if ([p[0] isEqual:accentID]) return p[1];
+    return @"Custom";
+}
+
+NSArray<NSArray *> *UAccentPresets(void) {
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSArray *p in presetTable()) [out addObject:@[p[0], p[1], dyn([p[2] unsignedIntValue], [p[3] unsignedIntValue])]];
+    return out;
+}
+
+// Target of the recolor, from the accent's light value.
+static CGFloat gTH = 211.0 / 360.0, gTS = 1, gTV = 1;
+static UIColor *gAccent;
+
+static void rgb2hsv(CGFloat r, CGFloat g, CGFloat b, CGFloat *h, CGFloat *s, CGFloat *v) {
+    CGFloat mx = MAX(r, MAX(g, b)), mn = MIN(r, MIN(g, b)), d = mx - mn;
+    *v = mx; *s = mx > 0 ? d / mx : 0;
+    CGFloat hh = 0;
+    if (d > 0) {
+        if (mx == r) hh = fmod((g - b) / d, 6);
+        else if (mx == g) hh = (b - r) / d + 2;
+        else hh = (r - g) / d + 4;
+    }
+    if (hh < 0) hh += 6;
+    *h = hh / 6;
+}
+
+static void hsv2rgb(CGFloat h, CGFloat s, CGFloat v, CGFloat *r, CGFloat *g, CGFloat *b) {
+    CGFloat hh = fmod(h * 6, 6); if (hh < 0) hh += 6;
+    int i = (int)floor(hh); CGFloat f = hh - i;
+    CGFloat p = v * (1 - s), q = v * (1 - s * f), t = v * (1 - s * (1 - f));
+    switch (i) {
+        case 0: *r = v; *g = t; *b = p; break;
+        case 1: *r = q; *g = v; *b = p; break;
+        case 2: *r = p; *g = v; *b = t; break;
+        case 3: *r = p; *g = q; *b = v; break;
+        case 4: *r = t; *g = p; *b = v; break;
+        default: *r = v; *g = p; *b = q; break;
+    }
+}
+
+static void setAccentTarget(NSString *accentID) {
+    uint32_t l, d;
+    if (!accentRGB(accentID, &l, &d)) return;
+    rgb2hsv(((l >> 16) & 0xff) / 255.0, ((l >> 8) & 0xff) / 255.0, (l & 0xff) / 255.0, &gTH, &gTS, &gTV);
+    gAccent = UAccentColorFor(accentID);
+}
+
+static void applyTint(UIWindow *w) { if (gAccent) w.tintColor = gAccent; }
 
 // Viber builds its accent purples in code (#7360F2 and lighter or darker shades from its
 // theme files), so a window tint does not reach them. Colors made from RGB values in
-// that purple range become blue: Viber's main purple turns into system blue, and the
-// other shades keep their saturation and brightness with the hue moved to blue.
+// that purple range move to the accent: Viber's main purple turns into the accent color,
+// and the other shades keep their distance from it in saturation and brightness.
 static BOOL purpleRangeMin(CGFloat r, CGFloat g, CGFloat b, CGFloat *h, CGFloat *s, CGFloat *v, CGFloat minSat);
 static BOOL purpleRange(CGFloat r, CGFloat g, CGFloat b, CGFloat *h, CGFloat *s, CGFloat *v) {
     return purpleRangeMin(r, g, b, h, s, v, 0.3);
@@ -73,13 +194,12 @@ static BOOL blueRGB(CGFloat *r, CGFloat *g, CGFloat *b) { return blueRGBMin(r, g
 static BOOL blueRGBMin(CGFloat *r, CGFloat *g, CGFloat *b, CGFloat minSat) {
     CGFloat h, s, v;
     if (!purpleRangeMin(*r, *g, *b, &h, &s, &v, minSat)) return NO;
-    // One smooth mapping for every shade: hue to system blue's 211 degrees, and
-    // saturation and brightness scaled so Viber's main purple (#7360F2: s 0.60, v 0.95)
-    // lands exactly on system blue (s 1, v 1). Lighter and darker shades keep their
-    // distance from it, so gradients and anti-aliased edges stay smooth.
-    s = MIN(1, s / 0.604); v = MIN(1, v / 0.949);
-    CGFloat f = 211.0 / 60.0 - 3.0;                       // sector 3: cyan to blue
-    *r = v * (1 - s); *g = v * (1 - s * f); *b = v;
+    // One smooth mapping for every shade: hue to the accent's hue, and saturation and
+    // brightness scaled so Viber's main purple (#7360F2: s 0.60, v 0.95) lands exactly on
+    // the accent. Lighter and darker shades keep their distance from it, so gradients and
+    // anti-aliased edges stay smooth.
+    s = MIN(1, s * gTS / 0.604); v = MIN(1, v * gTV / 0.949);
+    hsv2rgb(gTH, s, v, r, g, b);
     return YES;
 }
 
@@ -89,21 +209,27 @@ static void hookAccentColors(void) {
     Method cm = class_getInstanceMethod(meta, cs);
     UIColor *(*origC)(id, SEL, CGFloat, CGFloat, CGFloat, CGFloat) = (void *)method_getImplementation(cm);
     class_replaceMethod(meta, cs, imp_implementationWithBlock(^UIColor *(id cls, CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
+        if (gInColorInit) return origC(cls, cs, r, g, b, a);
         blueRGB(&r, &g, &b);
-        return origC(cls, cs, r, g, b, a);
+        gInColorInit++;
+        UIColor *out = origC(cls, cs, r, g, b, a);
+        gInColorInit--;
+        return out;
     }), method_getTypeEncoding(cm));
     SEL cgs = @selector(initWithCGColor:);
     Method cgm = class_getInstanceMethod(UIColor.class, cgs);
     UIColor *(*origCG)(id, SEL, CGColorRef) = (void *)method_getImplementation(cgm);
     class_replaceMethod(UIColor.class, cgs, imp_implementationWithBlock(^UIColor *(id me, CGColorRef col) {
         CGColorSpaceRef sp = col ? CGColorGetColorSpace(col) : NULL;
-        if (sp && CGColorSpaceGetModel(sp) == kCGColorSpaceModelRGB && CGColorGetNumberOfComponents(col) == 4) {
+        if (!gInColorInit && sp && CGColorSpaceGetModel(sp) == kCGColorSpaceModelRGB && CGColorGetNumberOfComponents(col) == 4) {
             const CGFloat *k = CGColorGetComponents(col);
             CGFloat r = k[0], g = k[1], b = k[2];
             if (blueRGB(&r, &g, &b)) {
                 CGFloat comps[4] = {r, g, b, k[3]};
                 CGColorRef blue = CGColorCreate(sp, comps);
+                gInColorInit++;
                 UIColor *out = origCG(me, cgs, blue);
+                gInColorInit--;
                 CGColorRelease(blue);
                 return out;
             }
@@ -114,8 +240,12 @@ static void hookAccentColors(void) {
     Method im = class_getInstanceMethod(UIColor.class, is);
     UIColor *(*origI)(id, SEL, CGFloat, CGFloat, CGFloat, CGFloat) = (void *)method_getImplementation(im);
     class_replaceMethod(UIColor.class, is, imp_implementationWithBlock(^UIColor *(id me, CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
+        if (gInColorInit) return origI(me, is, r, g, b, a);
         blueRGB(&r, &g, &b);
-        return origI(me, is, r, g, b, a);
+        gInColorInit++;
+        UIColor *out = origI(me, is, r, g, b, a);
+        gInColorInit--;
+        return out;
     }), method_getTypeEncoding(im));
 }
 
@@ -125,7 +255,7 @@ static void hookAccentColors(void) {
 static UIColor *bluedColor(UIColor *c) {
     CGFloat r, g, b, a;
     if (![c getRed:&r green:&g blue:&b alpha:&a] || !blueRGB(&r, &g, &b)) return c;
-    return [UIColor colorWithRed:r green:g blue:b alpha:a];
+    return raw(r, g, b, a);
 }
 
 static const void *kKeepColorsKey = &kKeepColorsKey;
@@ -260,14 +390,14 @@ static void hookAccentImages(void) {
 
 // The Chats camera button is a Lottie animation with its purple in the animation file,
 // drawn with Core Graphics colors. A hue rotation on that one button's layer moves its
-// purple (248 degrees) to system blue (211); it has no other colors.
+// purple (248 degrees) to the accent's hue; it has no other colors.
 static void hueRotate(UIView *v) {
     Class f = NSClassFromString(@"CAFilter");
     SEL make = NSSelectorFromString(@"filterWithType:");
     if (!f || ![f respondsToSelector:make] || v.layer.filters.count) return;
     id filter = ((id (*)(id, SEL, NSString *))objc_msgSend)(f, make, @"colorHueRotate");
     if (!filter) return;
-    [filter setValue:@(-37.0 * M_PI / 180.0) forKey:@"inputAngle"];
+    [filter setValue:@((gTH * 360.0 - 248.0) * M_PI / 180.0) forKey:@"inputAngle"];
     v.layer.filters = @[filter];
 }
 
@@ -302,8 +432,8 @@ static void hookWindowTint(void) {
 #pragma mark - Chat bubbles and input field
 
 // Viber's palette -> native. Decided by the incoming color so Viber's own
-// light/dark choice is respected: saturated (accent) -> system blue, light
-// neutral -> light gray, dark neutral -> dark gray.
+// light/dark choice is respected: saturated -> the accent (Viber's own color when the
+// accent is Viber), light neutral -> light gray, dark neutral -> dark gray.
 UIColor *UMapBubbleColor(UIColor *c) {
     if (![c isKindOfClass:UIColor.class]) return c;
     CGFloat h, sat, b, a;
@@ -312,7 +442,7 @@ UIColor *UMapBubbleColor(UIColor *c) {
         sat = 0; b = w;
     }
     if (a < 0.1) return c;
-    if (sat > 0.35) return [UIColor colorWithRed:0.04 green:0.52 blue:1.0 alpha:a];
+    if (sat > 0.35) return gAccent ? [gAccent colorWithAlphaComponent:a] : c;
     if (b > 0.5)    return [UIColor colorWithWhite:0.91 alpha:a];
     return [UIColor colorWithWhite:0.17 alpha:a];
 }
@@ -338,6 +468,23 @@ static void hookChat(void) {
         }
     } else ULOG(@"missing BubbleBackgroundStyle +solidWith:");
 
+    // Plain system background behind the chat instead of Viber's wallpapers.
+    Class bg = NSClassFromString(@"VIBConversationBackgroundView");
+    SEL setImg = @selector(setImage:), setCol = NSSelectorFromString(@"setBackgroundAsColor:");
+    Method mi = bg ? class_getInstanceMethod(bg, setImg) : NULL;
+    Method mc = bg ? class_getInstanceMethod(bg, setCol) : NULL;
+    if (mi && mc) {
+        void (*oImg)(id, SEL, UIImage *) = (void *)method_getImplementation(mi);
+        void (*oCol)(id, SEL, UIColor *) = (void *)method_getImplementation(mc);
+        method_setImplementation(mi, imp_implementationWithBlock(^(UIView *me, UIImage *img) {
+            oImg(me, setImg, nil);
+            oCol(me, setCol, UIColor.systemBackgroundColor);
+        }));
+        method_setImplementation(mc, imp_implementationWithBlock(^(UIView *me, UIColor *c) {
+            oCol(me, setCol, UIColor.systemBackgroundColor);
+        }));
+    } else ULOG(@"missing VIBConversationBackgroundView setImage:/setBackgroundAsColor:");
+
     // Borderless bubbles.
     UReplace(NSClassFromString(@"VIBBubbleShapeHelper"),
              NSSelectorFromString(@"shouldDrawBorderOnBubbleForConversationUIStyle:"), YES,
@@ -349,8 +496,9 @@ static void hookChat(void) {
 }
 
 void UInstallTheme(void) {
-    if (UPref(@"theme.native")) { applyBars(); hookChatList(); }
+    if (UPref(@"theme.native")) { applyBars(); hookChatList(); UInstallNativeAssets(); }
     if (UPref(@"theme.chat")) hookChat();
-    if (UPref(@"theme.tint")) hookWindowTint();
-    ULOG(@"theme installed (native=%d tint=%d)", UPref(@"theme.native"), UPref(@"theme.tint"));
+    NSString *accent = UAccentID();
+    if (![accent isEqual:@"viber"]) { setAccentTarget(accent); hookWindowTint(); }
+    ULOG(@"theme installed (native=%d accent=%@)", UPref(@"theme.native"), [accent hasPrefix:@"#"] ? @"custom" : accent);
 }
