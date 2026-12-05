@@ -9,6 +9,19 @@
 static dispatch_queue_t gQueue;
 static NSString *gPath;
 
+// The file is opened (and emptied) the first time anything is written or the dump is
+// installed, whichever comes first, so log lines from early hooks are kept too.
+static BOOL ready(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        if (![NSUserDefaults.standardUserDefaults boolForKey:@"unslop.uidump"]) return;
+        gQueue = dispatch_queue_create("unslop.uidump", DISPATCH_QUEUE_SERIAL);
+        gPath = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Caches/unslop-ui.txt"];
+        [NSFileManager.defaultManager createFileAtPath:gPath contents:nil attributes:nil];
+    });
+    return gQueue != nil;
+}
+
 static void writeLine(NSString *line) {
     dispatch_async(gQueue, ^{
         NSFileHandle *h = [NSFileHandle fileHandleForWritingAtPath:gPath];
@@ -99,6 +112,7 @@ static void dumpScreen(UIViewController *vc) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             NSMutableArray *out = [NSMutableArray array];
             tree(vc.view, 0, out);
+            if (vc.navigationController) tree(vc.navigationController.navigationBar, 0, out);   // title view, bar buttons
             [out filterUsingPredicate:[NSPredicate predicateWithFormat:@"NOT SELF BEGINSWITH 'cell:'"]];
             NSMutableArray *kids = [NSMutableArray array];
             for (UIViewController *c in vc.childViewControllers) [kids addObject:NSStringFromClass(c.class)];
@@ -134,10 +148,7 @@ static void dumpScreen(UIViewController *vc) {
 }
 
 void UInstallUIDump(void) {
-    if (![NSUserDefaults.standardUserDefaults boolForKey:@"unslop.uidump"]) return;
-    gQueue = dispatch_queue_create("unslop.uidump", DISPATCH_QUEUE_SERIAL);
-    gPath = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Caches/unslop-ui.txt"];
-    [NSFileManager.defaultManager createFileAtPath:gPath contents:nil attributes:nil];
+    if (!ready()) return;
     Method m = class_getInstanceMethod(UIViewController.class, @selector(viewDidAppear:));
     void (*orig)(id, SEL, BOOL) = (void *)method_getImplementation(m);
     method_setImplementation(m, imp_implementationWithBlock(^(UIViewController *vc, BOOL animated) {
@@ -172,12 +183,12 @@ void UInstallUIDump(void) {
 // One line in Library/Caches/unslop-ui.txt, only while -unslop.uidump is on: for
 // development notes that the device console cannot show.
 void UDevLog(NSString *line) {
-    if (gQueue) writeLine([@"-- " stringByAppendingString:line]);
+    if (ready()) writeLine([@"-- " stringByAppendingString:line]);
 }
 
 // A view's tree in the same file, only while the UI dump is on.
 void UDevTree(UIView *v, NSString *title) {
-    if (!gQueue || !v) return;
+    if (!ready() || !v) return;
     NSMutableArray *out = [NSMutableArray array];
     tree(v, 0, out);
     [out filterUsingPredicate:[NSPredicate predicateWithFormat:@"NOT SELF BEGINSWITH 'cell:'"]];

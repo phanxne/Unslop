@@ -1140,6 +1140,30 @@ static void hideCameraButton(void) {
     ULOG(@"hide camera button hooked (%d of 5, %d bar)", n, bar);
 }
 
+// First-use tips: Viber asks each of these before showing a tip banner or tooltip (the
+// My Notes reminder and hide-completed banners, swipe to reply, polls, Viber Pay and
+// disappearing messages in the chat bar, the AI hint, group call discovery, the silence
+// unknown callers banner). Every answer is no. Spam and safety warnings are not tips and
+// are left alone.
+static void hideTips(void) {
+    int n = 0;
+    NSArray<NSString *> *notes = @[@"shouldShowNotesRemindersBannerFor:", @"shouldShowHideCompletedNotesBanner:"];
+    n += Force(Cls(@"VIBConversationDetailLegacyDataController"), notes, NO);
+    n += Force(Cls(@"Viber.MyNotesManagerImpl"), notes, NO);
+    n += Force(Cls(@"VIBConversationDetailVC"), @[@"shouldShowSwipeToReplyBanner", @"canShowPinPollTooltipFor:"], NO);
+    n += Force(Cls(@"Viber.InputFieldSettingsImpl"), @[@"shouldShowPollTooltip"], NO);
+    n += Force(Cls(@"Viber.PinPollTooltipModelSettingsImpl"), @[@"shouldShowPinPollTooltip"], NO);
+    n += Force(Cls(@"Viber.ConversationDetailsVCSettingsImpl"), @[@"shouldShowPinPollTooltip"], NO);
+    n += Force(Cls(@"ViberInputField.MessageInputFieldDataSourceOptions"),
+               @[@"shouldShowDisappearingMessagesTooltip", @"shouldShowViberPayTooltip"], NO);
+    n += Force(Cls(@"ViberInputField.MessageInputFieldSibling"), @[@"shouldShowAIHint"], NO);
+    n += Force(Cls(@"SquareDesignInputFieldView"), @[@"shouldShowSendLargeFileTooltip"], NO);
+    n += Force(Cls(@"Viber.GroupCallsDiscoverabilityHelperDefault"),
+               @[@"canShowDiscoverabilityTooltipFor:membersCount:", @"canShowDiscoverabilityTooltipForOutgoingCallScreen"], NO);
+    n += Force(Cls(@"ViberCalls.SilenceOOABCallsFTUEManagerImpl"), @[@"shouldShowFTUEBanner"], NO);
+    ULOG(@"hide tips hooked (%d of 16)", n);
+}
+
 // "Profile info / Enter your details": Viber's launch sequence asks this manager
 // whether to show it. It is never shown; profile data is not touched.
 static void skipProfilePrompt(void) {
@@ -1155,6 +1179,7 @@ void UInstallHide(void) {
     if (UPref(@"hide.plus")) hideViberPlus();
     if (UPref(@"hide.esim")) hideEsim();
     if (UPref(@"skipprofile")) skipProfilePrompt();
+    if (UPref(@"tips")) hideTips();
     if (UPref(@"hide.callbuttons")) hideCallButtons();
     if (UPref(@"hide.camerabutton")) hideCameraButton();
 

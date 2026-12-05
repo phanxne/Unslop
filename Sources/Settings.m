@@ -36,6 +36,7 @@ static NSArray<USection *> *rootSections(void) {
         sec(@"Ads and Promos", nil, @[
             tog(@"Remove ads", @"Chat list, inbox and in-view ads", @"ads"),
             tog(@"Remove promos", @"Banners and upsell nags", @"promos"),
+            tog(@"Hide tips", @"First-use banners and tooltips", @"tips"),
             tog(@"Skip profile prompt", @"Don't ask for profile details at launch", @"skipprofile")]),
         sec(@"Viber Features", @"Hidden from tabs, menus, Settings and banners.", @[
             tog(@"Hide ChatGPT", @"Tab, chats, search and banners", @"hide.chatgpt"),

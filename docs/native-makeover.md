@@ -47,9 +47,13 @@ Glass. Screens were mapped with `-unslop.uidump YES` (class names only).
    *Done:* Messages bubbles with tails and borderless photos (`Bubbles.m`), `+` menu with
    the system camera and photo picker (`Attach.m`), glass field, plus and microphone with the
    system scroll edge effect (`Input.m`), plain day headers and a glass jump button
-   (`ChatChrome.m`). Still to do: the chat header as Messages has it, with its menu.
+   (`ChatChrome.m`), the header with the avatar in the middle and the name on a glass capsule
+   (`ChatChrome.m`). Viber's message menu is already the system context menu.
 5. **Sheets and dialogs.** Bottom drawers become sheets with detents and a grabber;
    custom dialogs become `UIAlertController`s; banners hidden or replaced.
+   *Found:* Viber's alerts are already `UIAlertController`s and its custom bottom sheets
+   belong to Viber Pay and Viber Plus, which are hidden. *Done:* first-use tip banners and
+   tooltips (Settings > Hide tips).
 6. **Buttons.** Call-to-action buttons use `UIButton.Configuration` glass styles.
 
 Each phase ships behind Appearance > Native look, gets a device check, and its own row in

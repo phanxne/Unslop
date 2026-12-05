@@ -4,7 +4,13 @@
 #import <os/log.h>
 // Public os_log so formatted values are readable in the device console
 // (NSLog redacts them as <private>). Never log user data through this.
-#define ULOG(fmt, ...) os_log(OS_LOG_DEFAULT, "[Unslop] %{public}@", [NSString stringWithFormat:fmt, ##__VA_ARGS__])
+// Logged to the device console and, while the UI dump is on, to its file as well (the
+// console is not always readable from a computer).
+#define ULOG(fmt, ...) do { \
+    NSString *_ulog = [NSString stringWithFormat:fmt, ##__VA_ARGS__]; \
+    os_log(OS_LOG_DEFAULT, "[Unslop] %{public}@", _ulog); \
+    UDevLog(_ulog); \
+} while (0)
 
 // Preferences (all default ON). Stored in standard defaults under "unslop.<key>".
 void UPrefsRegister(void);
