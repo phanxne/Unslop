@@ -67,6 +67,7 @@ void UImportSettings(UIViewController *from);
 // Native look.
 void UInstallTheme(void);
 void UInstallNativeAssets(void);   // SF fonts and SF Symbols (Native.m), part of Native look
+NSDictionary<NSString *, NSString *> *USymbolTable(void);   // the bulk of the icon map (Symbols.m)
 // Accent color: "viber" (unchanged), a preset ID ("blue", "indigo", ...) or "#RRGGBB".
 NSString *UAccentID(void);
 NSArray<NSArray *> *UAccentPresets(void);   // @[id, name, UIColor], Viber first

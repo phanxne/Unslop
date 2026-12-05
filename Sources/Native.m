@@ -240,6 +240,9 @@ static NSDictionary<NSString *, NSString *> *SymbolMap(void) {
             NSString *dark = [k stringByAppendingString:@"_black"];
             if (!all[dark]) all[dark] = m[k];
         }
+        // The rest of Viber's icons (Symbols.m); the entries above win.
+        NSDictionary *rest = USymbolTable();
+        for (NSString *k in rest) if (!all[k]) all[k] = rest[k];
         m = all;
     });
     return m;
@@ -324,6 +327,11 @@ static UIImage *symbolImage(NSString *spec, UIImage *orig) {
         symbol = [symbol substringToIndex:bar.location];
     }
     UIImage *sym = [UIImage systemImageNamed:symbol];
+    BOOL vertical = NO;   // "name.vertical" with no such symbol: "name" turned upright
+    if (!sym && [symbol hasSuffix:@".vertical"]) {
+        sym = [UIImage systemImageNamed:[symbol substringToIndex:symbol.length - 9]];
+        vertical = YES;
+    }
     if (!sym || box.width < 4 || box.height < 4) return nil;
     BOOL tmpl = orig.renderingMode == UIImageRenderingModeAlwaysTemplate;
     UIconLook look = tmpl ? (UIconLook){NO, NO, UIColor.blackColor, nil} : lookOf(orig);
@@ -335,6 +343,15 @@ static UIImage *symbolImage(NSString *spec, UIImage *orig) {
                                                                                      weight:look.backed ? UIImageSymbolWeightSemibold
                                                                                                         : UIImageSymbolWeightRegular];
     UIImage *g = [[sym imageByApplyingSymbolConfiguration:cfg] imageWithTintColor:color renderingMode:UIImageRenderingModeAlwaysOriginal];
+    if (vertical) {
+        CGSize s0 = g.size;
+        UIImage *flat = g;
+        g = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(s0.height, s0.width)] imageWithActions:^(UIGraphicsImageRendererContext *c) {
+            CGContextTranslateCTM(c.CGContext, s0.height / 2, s0.width / 2);
+            CGContextRotateCTM(c.CGContext, M_PI_2);
+            [flat drawInRect:CGRectMake(-s0.width / 2, -s0.height / 2, s0.width, s0.height)];
+        }];
+    }
     CGSize gs = g.size;
     CGFloat k = MIN(1, MIN(box.width * fill / gs.width, box.height * fill / gs.height));
     CGSize d = CGSizeMake(gs.width * k, gs.height * k);
