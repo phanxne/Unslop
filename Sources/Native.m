@@ -75,10 +75,10 @@ static NSDictionary<NSString *, NSString *> *SymbolMap(void) {
             @"tab_explore": @"square.grid.2x2", @"tab_explore_pressed": @"square.grid.2x2.fill",
             @"tab_more": @"ellipsis|25x25", @"tab_more_pressed": @"ellipsis|25x25",
             // Navigation
-            @"nav_bar_back_button": @"chevron.backward",
-            @"back_icon_regular": @"chevron.backward", @"back_icon_regular_left": @"chevron.backward",
-            @"back_icon_noTail": @"chevron.backward", @"back_icon_noTail_new": @"chevron.backward",
-            @"back_icon_left_noTail": @"chevron.backward",
+            @"nav_bar_back_button": @"^chevron.backward",
+            @"back_icon_regular": @"^chevron.backward", @"back_icon_regular_left": @"^chevron.backward",
+            @"back_icon_noTail": @"^chevron.backward", @"back_icon_noTail_new": @"^chevron.backward",
+            @"back_icon_left_noTail": @"^chevron.backward",
             @"closeXButton": @"xmark", @"close_icon_pop_up": @"xmark", @"close_icon_pop_up_black": @"xmark",
             @"close_icon_banner": @"xmark",
             @"compose_icon": @"square.and.pencil",
@@ -312,6 +312,7 @@ static UIconLook lookOf(UIImage *img) {
 
 static char kTileKey;   // a tile keeps its colors when Viber asks for a template of it
 static char kSourceKey; // the name of the Viber icon an image replaces
+static char kBackedKey; // that icon was a glyph on a colored shape, which the replacement keeps
 
 // The Viber icon a replacement image stands for, so code that recognizes rows by their
 // icon (Hide.m) still does when Native look has swapped the icon.
@@ -369,12 +370,14 @@ UIImage *UTileImage(NSString *spec, CGFloat side) {
 // The symbol drawn into a canvas the size of the original. A plain glyph keeps the
 // original's color; a glyph on a shape keeps the shape and its color, with the symbol
 // in the glyph's color. A template original gives a template result, so Viber's tint
-// still colors it. Spec: "symbol", "=symbol" (always a plain glyph) and an optional
-// "|WxH" canvas size (for Viber icons whose box does not fit the symbol, such as the
+// still colors it. Spec: "symbol", "=symbol" (always a plain glyph), "^symbol" (a plain
+// semibold glyph filling the box, for narrow boxes such as Viber's 10x18 back chevron) and an
+// optional "|WxH" canvas size (for Viber icons whose box does not fit the symbol, such as the
 // 24x7 More tab dots).
 static UIImage *symbolImage(NSString *spec, UIImage *orig) {
     CGSize box = orig.size;
-    BOOL plain = [spec hasPrefix:@"="];
+    BOOL fit = [spec hasPrefix:@"^"];
+    BOOL plain = fit || [spec hasPrefix:@"="];
     NSString *symbol = plain ? [spec substringFromIndex:1] : spec;
     NSRange bar = [symbol rangeOfString:@"|"];
     if (bar.location != NSNotFound) {
@@ -402,9 +405,9 @@ static UIImage *symbolImage(NSString *spec, UIImage *orig) {
     UIColor *color = look.glyph ?: UIColor.labelColor;
     CGFloat side = MIN(box.width, box.height);
     CGFloat fill = look.backed ? 0.56 : 0.92;   // glyph share of the box
-    UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:side * (look.backed ? 0.52 : 0.8)
-                                                                                     weight:look.backed ? UIImageSymbolWeightSemibold
-                                                                                                        : UIImageSymbolWeightRegular];
+    UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:fit ? MAX(box.width, box.height) : side * (look.backed ? 0.52 : 0.8)
+                                                                                     weight:look.backed || fit ? UIImageSymbolWeightSemibold
+                                                                                                               : UIImageSymbolWeightRegular];
     UIImage *g = [[sym imageByApplyingSymbolConfiguration:cfg] imageWithTintColor:color renderingMode:UIImageRenderingModeAlwaysOriginal];
     if (vertical) {
         CGSize s0 = g.size;
@@ -429,7 +432,9 @@ static UIImage *symbolImage(NSString *spec, UIImage *orig) {
         }
         [g drawInRect:CGRectMake((box.width - d.width) / 2, (box.height - d.height) / 2, d.width, d.height)];
     }];
-    return [out imageWithRenderingMode:tmpl ? UIImageRenderingModeAlwaysTemplate : orig.renderingMode];
+    UIImage *res = [out imageWithRenderingMode:tmpl ? UIImageRenderingModeAlwaysTemplate : orig.renderingMode];
+    if (look.backed) objc_setAssociatedObject(res, &kBackedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return res;
 }
 
 static __thread int gInImageNamed;
@@ -479,6 +484,20 @@ static UIImage *nativeIcon(NSString *name, UIImage *orig) {
     return out;
 }
 
+// The plain system symbol a Native look image stands for, unsized, for places that size
+// symbols themselves (bar buttons), taking the bar's tint. Nil for tiles, glyphs on a
+// shape and fixed canvases.
+UIImage *UPlainSymbolFor(UIImage *img) {
+    if (!img || img.isSymbolImage || objc_getAssociatedObject(img, &kBackedKey) || objc_getAssociatedObject(img, &kTileKey)) return nil;
+    NSString *name = UImageSourceName(img);
+    NSString *spec = name ? SymbolMap()[name] : nil;
+    if (!spec || [spec containsString:@"@"] || [spec containsString:@"|"] || [spec hasSuffix:@".vertical"]) return nil;
+    if ([spec hasPrefix:@"="] || [spec hasPrefix:@"^"]) spec = [spec substringFromIndex:1];
+    UIImage *sym = [UIImage systemImageNamed:spec];
+    if (sym) objc_setAssociatedObject(sym, &kSourceKey, name, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    return sym;
+}
+
 static void hookImages(void) {
     Method rm = class_getInstanceMethod(UIImage.class, @selector(imageWithRenderingMode:));
     UIImage *(*oRM)(id, SEL, UIImageRenderingMode) = (void *)method_getImplementation(rm);
@@ -487,6 +506,7 @@ static void hookImages(void) {
         UIImage *out = oRM(img, @selector(imageWithRenderingMode:), mode);
         id source = objc_getAssociatedObject(img, &kSourceKey);
         if (source && out != img) objc_setAssociatedObject(out, &kSourceKey, source, OBJC_ASSOCIATION_COPY_NONATOMIC);
+        if (out != img && objc_getAssociatedObject(img, &kBackedKey)) objc_setAssociatedObject(out, &kBackedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return out;
     }));
     Class meta = object_getClass(UIImage.class);

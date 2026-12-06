@@ -410,7 +410,8 @@ static void hookCameraButton(void) {
     if (!c) return;
     Method m = class_getInstanceMethod(c, s);
     void (*orig)(id, SEL) = (void *)method_getImplementation(m);
-    IMP blk = imp_implementationWithBlock(^(UIView *me) { orig(me, s); if (me.window) hueRotate(me); });
+    // Under Native look the animation is replaced by a system symbol (Buttons.m), which takes the accent itself.
+    IMP blk = imp_implementationWithBlock(^(UIView *me) { orig(me, s); if (me.window && !UPref(@"theme.native")) hueRotate(me); });
     if (!class_addMethod(c, s, blk, method_getTypeEncoding(m))) method_setImplementation(m, blk);
 }
 
@@ -507,5 +508,6 @@ void UInstallTheme(void) {
     if (UPref(@"theme.chat")) hookChat();
     NSString *accent = UAccentID();
     if (![accent isEqual:@"viber"]) { setAccentTarget(accent); hookWindowTint(); }
+    if (UPref(@"theme.native")) UInstallNativeButtons();   // after the accent hooks, so its bar images come first
     ULOG(@"theme installed (native=%d accent=%@)", UPref(@"theme.native"), [accent hasPrefix:@"#"] ? @"custom" : accent);
 }

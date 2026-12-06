@@ -71,7 +71,7 @@ static NSArray<USection *> *rootSections(void) {
             tog(@"Keep disappearing messages", @"Timed messages stay on this phone", @"keep.disappearing")])];
     NSArray *appearance = @[
         sec(nil, @"System fonts, SF Symbols, system bars and colors, so Viber follows Light, Dark and the rest of iOS.", @[
-            tog(@"Native look", @"System fonts, icons and bars", @"theme.native"),
+            tog(@"Native look", @"System fonts, icons, bars and buttons", @"theme.native"),
             tog(@"Native chat", @"Messages bubbles, glass message field, + menu", @"theme.chat")]),
         sec(nil, kApplyNote, @[
             act(@"Accent color", @"accent"),

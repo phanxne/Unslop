@@ -73,6 +73,11 @@ static NSString *looks(UIView *v) {
     if (v.layer.cornerRadius > 0) s = [s stringByAppendingFormat:@" r=%.0f", v.layer.cornerRadius];
     if (v.layer.borderWidth > 0) s = [s stringByAppendingFormat:@" border=%.1f", v.layer.borderWidth];
     if (v.layer.mask) s = [s stringByAppendingString:@" masked"];
+    if ([v isKindOfClass:UIImageView.class] && ((UIImageView *)v).image) {
+        UIImage *img = ((UIImageView *)v).image;   // asset names only, never user pictures
+        s = [s stringByAppendingFormat:@" img=%.0fx%.0f%@%@", img.size.width, img.size.height, img.isSymbolImage ? @" sym" : @"",
+             UImageSourceName(img) ? [@" " stringByAppendingString:UImageSourceName(img)] : @""];
+    }
     if (v.layer.sublayers.count && ![v isKindOfClass:UIImageView.class]) {
         NSUInteger own = 0;
         NSMutableArray *kinds = [NSMutableArray array];
