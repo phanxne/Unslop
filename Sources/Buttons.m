@@ -195,8 +195,8 @@ static void nativeCamera(UIView *v) {
 #pragma mark - the chat's back button
 
 // Viber's chat back button is its own glass button with a chevron picture as its
-// background; it becomes the system chevron at the size bar buttons use, in the label
-// color. Its title (the unread count) is kept.
+// background; it becomes the system chevron at the size bar buttons use, in the tint
+// color as the system back buttons on other screens. Its title (the unread count) is kept.
 static void nativeBack(UIViewController *chat) {
     SEL get = NSSelectorFromString(@"backButton");
     if (![chat respondsToSelector:get]) return;
@@ -208,18 +208,25 @@ static void nativeBack(UIViewController *chat) {
         UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightSemibold];
         chevron = [UIImage systemImageNamed:@"chevron.backward" withConfiguration:cfg];
     });
+    // Viber gives the button a white tint of its own; the system back buttons use the accent.
+    // Viber resets the button's foreground color, so the color is part of the image.
+    UIColor *accent = UAccentColorFor(UAccentID());
+    static UIImage *tinted;
+    static UIColor *tintedWith;
+    if (!tinted || ![tintedWith isEqual:accent]) {
+        tinted = [chevron imageWithTintColor:accent renderingMode:UIImageRenderingModeAlwaysOriginal];
+        tintedWith = accent;
+    }
     UIButtonConfiguration *c = b.configuration;
     if (c) {
-        if (!c.background.image && c.image == chevron) return;
+        if (!c.background.image && c.image == tinted) return;
         UIButtonConfiguration *n = [c copy];
         n.background.image = nil;
-        n.image = chevron;
-        n.baseForegroundColor = UIColor.labelColor;
+        n.image = tinted;
         b.configuration = n;
-    } else if ([b imageForState:UIControlStateNormal] != chevron) {
+    } else if ([b imageForState:UIControlStateNormal] != tinted) {
         [b setBackgroundImage:nil forState:UIControlStateNormal];
-        [b setImage:chevron forState:UIControlStateNormal];
-        b.tintColor = UIColor.labelColor;
+        [b setImage:tinted forState:UIControlStateNormal];
     }
 }
 
