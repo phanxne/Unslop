@@ -60,29 +60,6 @@ static void diag(NSString *kind, NSString *fmt, ...) {
     if (log) ULOG(@"%@", line);
 }
 
-// Reads an integer-like property without assuming its exact type. -1 if unavailable.
-static long long numProp(id o, NSString *name) {
-    SEL s = NSSelectorFromString(name);
-    // Pure Swift objects do not implement -methodSignatureForSelector:, so
-    // read the type encoding from the runtime instead of asking the object.
-    Method m = o ? class_getInstanceMethod(object_getClass(o), s) : NULL;
-    if (!m || method_getNumberOfArguments(m) != 2) return -1;
-    char ret[16] = {0};
-    method_getReturnType(m, ret, sizeof ret);
-    switch (ret[0]) {
-        case 'B': return ((BOOL (*)(id, SEL))objc_msgSend)(o, s);
-        case 'c': return ((signed char (*)(id, SEL))objc_msgSend)(o, s);
-        case 'C': return ((unsigned char (*)(id, SEL))objc_msgSend)(o, s);
-        case 's': return ((short (*)(id, SEL))objc_msgSend)(o, s);
-        case 'S': return ((unsigned short (*)(id, SEL))objc_msgSend)(o, s);
-        case 'i': return ((int (*)(id, SEL))objc_msgSend)(o, s);
-        case 'I': return ((unsigned int (*)(id, SEL))objc_msgSend)(o, s);
-        case 'q': case 'l': return ((long long (*)(id, SEL))objc_msgSend)(o, s);
-        case 'Q': case 'L': return (long long)((unsigned long long (*)(id, SEL))objc_msgSend)(o, s);
-        default: return -1;
-    }
-}
-
 #pragma mark - Don't send typing
 
 static IMP oTyping1, oTypingGroup;
@@ -131,16 +108,12 @@ static int hookOnline(void) {
     int n = 0;
     n += hook(@"_TtC13ViberVoiceLib20SafePhoneLibDirector", @"handleAppModeChangedWithBackground:", "v24@0:8Q16",
               &oSafeAppMode, ^(id me, unsigned long long mode) {
-        // state 1 = forwarded to the inner director now, otherwise queued until it is ready.
-        diag(@"online", @"safeDirector handleAppModeChanged mode=%llu state=%lld", mode,
-             numProp(me, @"libDirectorState"));
         if (mode == 0) blocked(@"online");
         ((void (*)(id, SEL, unsigned long long))oSafeAppMode)(me,
             NSSelectorFromString(@"handleAppModeChangedWithBackground:"), 1);
     });
     n += hook(@"PhoneLibDirectorImpl", @"handleAppModeChangedWithBackground:", "v24@0:8Q16", &oAppMode,
               ^(id me, unsigned long long mode) {
-        diag(@"online", @"director handleAppModeChanged mode=%llu", mode);
         if (mode == 0) blocked(@"online");
         ((void (*)(id, SEL, unsigned long long))oAppMode)(me, NSSelectorFromString(@"handleAppModeChangedWithBackground:"), 1);
     });
@@ -161,7 +134,6 @@ static int hookOnline(void) {
                                   unsigned long long appMode, unsigned long long notif, unsigned long long pixie,
                                   id http, id conf, unsigned long long net,
                                   BOOL m2m, BOOL turnFlow, BOOL turnNtc, BOOL dating, id queue, id handler) {
-        diag(@"online", @"director register appMode=%llu", appMode);
         if (appMode == 0) blocked(@"online");
         return ((RegisterFn)oRegister)(me, NSSelectorFromString(reg), d1, d2, d3, d4, d5, d6,
                                        udid, push, voip, key, abv, country, cc, number, ptt,
@@ -170,45 +142,6 @@ static int hookOnline(void) {
                                        m2m, turnFlow, turnNtc, dating, queue, handler);
     });
     return n;
-}
-
-// Temporary pass-through diagnostics around the app-mode path, to find which call the
-// client actually makes on launch and on background/foreground in this Viber version.
-static IMP oInBg, oConnect, oDisconnect, oConnectivity, oTestConn;
-
-static void hookOnlineDiag(void) {
-    hook(@"PhoneService", @"isInBackgroundForVoiceLibStart", "B16@0:8", &oInBg, ^BOOL(id me) {
-        BOOL r = ((BOOL (*)(id, SEL))oInBg)(me, NSSelectorFromString(@"isInBackgroundForVoiceLibStart"));
-        diag(@"online", @"phoneService isInBackgroundForVoiceLibStart=%d", r);
-        return r;
-    });
-    hook(@"PhoneLibDirectorImpl", @"connect", "v16@0:8", &oConnect, ^(id me) {
-        diag(@"online", @"director connect");
-        ((void (*)(id, SEL))oConnect)(me, NSSelectorFromString(@"connect"));
-    });
-    hook(@"PhoneLibDirectorImpl", @"disconnect", "v16@0:8", &oDisconnect, ^(id me) {
-        diag(@"online", @"director disconnect");
-        ((void (*)(id, SEL))oDisconnect)(me, NSSelectorFromString(@"disconnect"));
-    });
-    hook(@"PhoneLibDirectorImpl", @"handleConnectivityChangeWithStatus:", "v24@0:8Q16", &oConnectivity,
-         ^(id me, unsigned long long status) {
-        diag(@"online", @"director connectivity status=%llu", status);
-        ((void (*)(id, SEL, unsigned long long))oConnectivity)(me,
-            NSSelectorFromString(@"handleConnectivityChangeWithStatus:"), status);
-    });
-    hook(@"PhoneLibDirectorImpl", @"testConnectionWithReason:", "v24@0:8Q16", &oTestConn,
-         ^(id me, unsigned long long reason) {
-        diag(@"online", @"director testConnection reason=%llu", reason);
-        ((void (*)(id, SEL, unsigned long long))oTestConn)(me, NSSelectorFromString(@"testConnectionWithReason:"), reason);
-    });
-    // App state markers to line the calls above up with.
-    NSNotificationCenter *nc = NSNotificationCenter.defaultCenter;
-    for (NSString *name in @[UIApplicationDidBecomeActiveNotification, UIApplicationWillResignActiveNotification,
-                             UIApplicationDidEnterBackgroundNotification, UIApplicationWillEnterForegroundNotification]) {
-        [nc addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note) {
-            diag(@"online", @"app %@", [note.name stringByReplacingOccurrencesOfString:@"Notification" withString:@""]);
-        }];
-    }
 }
 
 #pragma mark - Don't send seen
@@ -904,7 +837,7 @@ static int hookScreenshots(void) {
 void UInstallPrivacy(void) {
     if (UPref(@"priv.screenshots")) ULOG(@"priv: screenshots hooked (%d of 8)", hookScreenshots());
     if (UPref(@"priv.typing")) { ULOG(@"priv: typing hooked (%d of 2)", hookTyping()); }
-    if (UPref(@"priv.online")) { ULOG(@"priv: online hooked (%d of 3)", hookOnline()); hookOnlineDiag(); }
+    if (UPref(@"priv.online")) { ULOG(@"priv: online hooked (%d of 3)", hookOnline()); }
     seenInit();
     if (UPref(@"priv.seen") || seenList(kSeenNever).count) ensureSeenHooks();
     if (UPref(@"priv.seen") && UPref(@"priv.seen.onreply")) ULOG(@"priv: seen reply hooked (%d of 7)", hookReply());
