@@ -1,0 +1,103 @@
+# Native rebuild plan
+
+Follows [native-review.md](native-review.md) and its decisions. Goal: every screen copies its
+Apple counterpart and is built only from stock SwiftUI and UIKit components, filled with
+Viber's data. Restyling Viber's views is not enough.
+
+## How a rebuilt screen works
+
+- **Viber's controller stays, its view goes.** Unslop hooks the screen's view controller,
+  hides Viber's views and adds a `UIHostingController` child that fills the screen. Navigation,
+  presentation and lifecycle stay Viber's, so pushes, back swipes, deep links and state
+  restoration keep working.
+- **Data in, actions out.** A small Objective-C adapter per screen reads Viber's own model
+  (its view model, data source or Core Data objects) into plain values for SwiftUI, and
+  observes changes. Every action (open chat, call, mute, block, send) calls the same Viber
+  method its old button called, never a reimplementation. That keeps encryption, sync and
+  server rules Viber's.
+- **Shared parts** live in one Swift file: monogram avatars, Contacts-style action buttons,
+  Settings-style rows and tiles, the switch color, and accessibility helpers.
+- **One switch per screen** under Appearance while it is being built ("Native chat info",
+  "Native calls", ...), so a screen can be turned off without losing the rest. The switches
+  fold into Native look and Native chat once each screen works on the device.
+- **Discovery first.** For each screen: `-unslop.uidump` and `-unslop.uitree` for its views,
+  the controller's methods and its data source for the model, before writing any UI.
+
+## Phase 0: Critical fixes on today's screens
+
+1. **Glass off the content layer.** Native chat hides the forward and like circles beside
+   media, as Messages has none; forwarding and reacting stay in the message menu. Remove the
+   `MessageViewForwardIcon` and side action glass from `Buttons.m`.
+2. **Scroll edge effect.** Find what blocks the system top edge effect on Chats, chat info,
+   Settings and the conversation (Viber's fade and background views, opaque bar appearance in
+   `Theme.m`), remove it, and give grouped lists their top inset.
+3. **Tab bar expands at the top.** Find why the minimized tab bar stays minimized
+   (`Theme.m` `minimizeTabBar`): likely the tracked scroll view is not the list. Set the
+   content scroll view for each tab and check that the tab buttons keep their labels for
+   VoiceOver.
+4. **Dynamic Type.** Map Viber's font sizes to the nearest text style and scale them with
+   `UIFontMetrics` (`Native.m`, `ChatRows.m`, `ChatChrome.m`). Check every screen at the
+   largest accessibility size and fix clipping in Viber's fixed-height cells.
+5. **Monochrome.** Back chevron, bar glyphs, subtitles and icons in label colors; accent only
+   for send, the unread dot, the selected tab, links and selection. New setting
+   Appearance > "Switch color", default system green, applied to every `UISwitch` and other
+   action colors. The More tab badge shows a count or nothing.
+
+Item 5 of the review (small unlabeled chat info buttons) is fixed by phase 1 instead of on
+Viber's view.
+
+## Phase 1: Chat info as a Contacts card
+
+Large photo (or monogram) and name, a row of labeled action buttons (message, call, video,
+mute, more) at least 44 pt, then grouped rows: number, media, links and files, settings
+(notifications, disappearing messages, hide), and red actions at the bottom (block, delete).
+Groups add members with a disclosure row. The chat header opens this screen directly; Viber's
+pop-up panel goes, with Search and Create Group moved into the card.
+
+## Phase 2: Calls as the iOS 26 Phone app
+
+One list of recent calls with a filter menu (All, Missed, Viber, Viber Out), contacts and the
+keypad as toolbar buttons, rows that open call details (with an info button) instead of
+calling. No call buttons on rows. Calls in progress stay Viber's.
+
+## Phase 3: More becomes a Settings tab
+
+Tab named Settings with the gear symbol. A profile card row on top (opens Viber's own profile
+editor), then grouped rows for Viber's settings, folders, My Notes, the remaining Viber
+features and Unslop. Viber's Settings pages become the same SwiftUI rows, with system
+disclosure indicators, footers for descriptions and one capitalization style.
+
+## Phase 4: Chats list
+
+Rows rebuilt as Messages rows in a SwiftUI `List` (monogram avatars, swipe actions, context
+menu), the folder filter menu kept, search in the bottom search position, compose and camera
+as toolbar buttons. Full-width separators under the large title go.
+
+## Phase 5: Attachments
+
+Every type in the + menu (Camera, Photos, Files, Location, Contact, Poll, Stickers and GIFs,
+bots and the rest of Viber's drawer). Stickers and GIFs open in a native sheet with detents.
+Viber's drawer and the emoji and gallery buttons in the field go.
+
+## Phase 6: Conversation
+
+A SwiftUI transcript fed by Viber's message model, one view per message type: text, links
+with previews, photos and videos (no bubble), voice, files, location, contact, stickers and
+GIFs, polls, calls, system and service messages, replies, forwarded, edited and deleted
+messages. Times stay inside bubbles. Reactions are tapback badges, "Edited" sits under the
+bubble, "Forwarded" is a small gray label above it, delivery status shows only under the last
+sent message. The message menu stays the system context menu. Sending, the field and the
++ menu keep calling Viber. Tested only in My Notes and the ChatGPT chat; real chats only
+viewed, with Confirm send on.
+
+## Phase 7: Accessibility and polish pass
+
+Every screen in light mode, with Reduce Transparency, Increase Contrast, Bold Text, the
+largest text size and VoiceOver. Remaining Medium items: capitalization, titles, separators,
+monogram avatars everywhere.
+
+## For every step
+
+Device check under the device rules (view only in real chats; no sending, calling or
+profile edits), a FEATURES.md row updated in the same commit, and a scan of the diff and
+commit message for personal data before pushing.
