@@ -118,8 +118,12 @@ BOOL UIsAccentColor(UIColor *c) {
 
 // Inside a control, or tappable on its own: the accent says "this does something", keep it.
 static BOOL interactive(UIView *v) {
+    static Class listContent;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ listContent = NSClassFromString(@"UIListContentView"); });
     for (UIView *p = v; p; p = p.superview) {
         if ([p isKindOfClass:UIControl.class]) return YES;
+        if (listContent && [p isKindOfClass:listContent]) return YES;   // system list rows (Unslop's own screens) choose their colors
         if (p.userInteractionEnabled && p.gestureRecognizers.count && (p == v || p == v.superview)) return YES;
         if ([p isKindOfClass:UITableViewCell.class] || [p isKindOfClass:UICollectionViewCell.class]) break;
     }

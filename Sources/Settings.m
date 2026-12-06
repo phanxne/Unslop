@@ -72,7 +72,8 @@ static NSArray<USection *> *rootSections(void) {
     NSArray *appearance = @[
         sec(nil, @"System fonts, SF Symbols, system bars and colors, so Viber follows Light, Dark and the rest of iOS.", @[
             tog(@"Native look", @"System fonts, icons, bars and buttons", @"theme.native"),
-            tog(@"Native chat", @"Messages bubbles, glass message field, + menu", @"theme.chat")]),
+            tog(@"Native chat", @"Messages bubbles, glass message field, + menu", @"theme.chat"),
+            tog(@"Native chat info", @"Chat info as a Contacts card", @"theme.chatinfo")]),
         sec(nil, kApplyNote, @[
             act(@"Accent color", @"accent"),
             act(@"Switch color", @"switch"),

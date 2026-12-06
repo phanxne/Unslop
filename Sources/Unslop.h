@@ -99,6 +99,15 @@ UIColor *UAccentColorFor(NSString *accentID);
 NSString *USwitchID(void);    // Appearance > Switch color: "green" by default, "accent", a preset or "#RRGGBB"
 UIColor *USwitchColor(void);
 void UInstallMonochrome(void);
+void UInstallChatInfo(void);   // Native chat info: Viber's chat info as a Contacts card
+// For ChatInfoUI.swift: Viber's chat info rows and header as plain values, and its actions.
+NSArray *UChatInfoSections(UIViewController *vc);   // [{title, rows: [{class, texts, icons, pictures, switch, section, row}]}]
+NSDictionary *UChatInfoHeader(UIViewController *vc);   // {name, status, avatar, actions}
+void UChatInfoSelect(UIViewController *vc, NSInteger section, NSInteger row);
+void UChatInfoToggle(UIViewController *vc, NSInteger section, NSInteger row, BOOL on);
+void UChatInfoHeaderAction(UIViewController *vc, NSString *name);
+void UChatInfoHideViber(UIViewController *vc, UIView *card);
+extern NSString *const UChatInfoChangedNotification;
 BOOL UIsAccentColor(UIColor *c);   // the accent or Viber's purple   // Native look: one switch color, monochrome bar glyphs and text
 NSString *UAccentNameFor(NSString *accentID);
 UIColor *UMapBubbleColor(UIColor *c);   // exposed for tests

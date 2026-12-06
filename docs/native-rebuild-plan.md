@@ -64,6 +64,12 @@ mute, more) at least 44 pt, then grouped rows: number, media, links and files, s
 Groups add members with a disclosure row. The chat header opens this screen directly; Viber's
 pop-up panel goes, with Search and Create Group moved into the card.
 
+*Done (2026-12-06):* `ChatInfo.m` reads Viber's rows through its controller's own table data
+source and forwards taps (`didSelectRowAtIndexPath:`, the row's switch, the header's
+buttons); `ChatInfoUI.swift` draws a stock `UICollectionView` list with a SwiftUI card in a
+`UIHostingConfiguration`. Viber's view model is pure Swift, so the data source is the seam.
+`-unslop.infodump YES` writes every row to the UI dump file.
+
 ## Phase 2: Calls as the iOS 26 Phone app
 
 One list of recent calls with a filter menu (All, Missed, Viber, Viber Out), contacts and the
