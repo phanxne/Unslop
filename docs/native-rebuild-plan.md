@@ -76,6 +76,15 @@ One list of recent calls with a filter menu (All, Missed, Viber, Viber Out), con
 keypad as toolbar buttons, rows that open call details (with an info button) instead of
 calling. No call buttons on rows. Calls in progress stay Viber's.
 
+*In progress (2026-12-06):* `Calls.m` reads Viber's recents through the Recent list's own
+table data source, selects Viber's Recent segment on appearing and forwards the row tap
+(Viber's split view code: it opens the details pane), the swipe action, the keypad and the
+contacts switch; `CallsUI.swift` draws a plain `UICollectionView` list and sets the bar items
+while recents show. `-unslop.tabledump <controller class>` writes any such table's rows and
+swipe action titles to the UI dump file without running anything. `-unslop.devscript` drives
+checks from inside the app (select a tab, set a filter, save screenshots to the Caches
+folder) when UI automation is not available.
+
 ## Phase 3: More becomes a Settings tab
 
 Tab named Settings with the gear symbol. A profile card row on top (opens Viber's own profile

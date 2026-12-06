@@ -7,6 +7,7 @@
 // every action (mute, block, media, delete) runs Viber's own code.
 #import <objc/message.h>
 #import <objc/runtime.h>
+#import <dlfcn.h>
 #import "Unslop.h"
 
 #pragma mark - reading Viber's rows
@@ -75,10 +76,11 @@ static UITableView *tableOf(UIViewController *vc) {
 // Every row of the screen, by asking the controller as the table would.
 NSArray<NSArray<NSDictionary *> *> *UChatInfoSections(UIViewController *vc) {
     UITableView *tv = tableOf(vc);
-    id<UITableViewDataSource> ds = (id)vc;
-    if (!tv || ![vc respondsToSelector:@selector(tableView:cellForRowAtIndexPath:)]) return @[];
+    id<UITableViewDataSource> ds = tv.dataSource ?: (id)vc;
+    id<UITableViewDelegate> dl = tv.delegate ?: (id)vc;
+    if (!tv || ![ds respondsToSelector:@selector(tableView:cellForRowAtIndexPath:)]) return @[];
     NSMutableArray *out = [NSMutableArray array];
-    NSInteger ns = [ds numberOfSectionsInTableView:tv];
+    NSInteger ns = [ds respondsToSelector:@selector(numberOfSectionsInTableView:)] ? [ds numberOfSectionsInTableView:tv] : 1;
     for (NSInteger s = 0; s < ns; s++) {
         NSMutableArray *rows = [NSMutableArray array];
         NSInteger nr = [ds tableView:tv numberOfRowsInSection:s];
@@ -91,8 +93,8 @@ NSArray<NSArray<NSDictionary *> *> *UChatInfoSections(UIViewController *vc) {
                 @try { cell = [ds tableView:tv cellForRowAtIndexPath:ip]; } @catch (NSException *e) { cell = nil; }
             }
             if (!cell) continue;
-            CGFloat h = [vc respondsToSelector:@selector(tableView:heightForRowAtIndexPath:)]
-                ? [(id<UITableViewDelegate>)vc tableView:tv heightForRowAtIndexPath:ip] : 44;
+            CGFloat h = [dl respondsToSelector:@selector(tableView:heightForRowAtIndexPath:)]
+                ? [dl tableView:tv heightForRowAtIndexPath:ip] : (own ? cell.bounds.size.height : 44);
             if (!own) {
                 cell.frame = CGRectMake(0, 0, tv.bounds.size.width, MAX(h, 1));
                 [cell layoutIfNeeded];
@@ -103,10 +105,11 @@ NSArray<NSArray<NSDictionary *> *> *UChatInfoSections(UIViewController *vc) {
             row[@"height"] = @(h);
             [rows addObject:row];
         }
-        UIView *header = [vc respondsToSelector:@selector(tableView:viewForHeaderInSection:)]
-            ? [(id<UITableViewDelegate>)vc tableView:tv viewForHeaderInSection:s] : nil;
-        NSString *title = nil;
-        if (header) {
+        UIView *header = [dl respondsToSelector:@selector(tableView:viewForHeaderInSection:)]
+            ? [dl tableView:tv viewForHeaderInSection:s] : nil;
+        NSString *title = [ds respondsToSelector:@selector(tableView:titleForHeaderInSection:)]
+            ? [ds tableView:tv titleForHeaderInSection:s] : nil;
+        if (header && !title) {
             NSMutableArray<UIView *> *all = [NSMutableArray array];
             collect(header, all, 0);
             for (UIView *v in all) if ([v isKindOfClass:UILabel.class] && ((UILabel *)v).text.length) { title = ((UILabel *)v).text; break; }
@@ -249,6 +252,8 @@ NSString *const UChatInfoChangedNotification = @"UnslopChatInfoChanged";
 static const void *kOwnerKey = &kOwnerKey;
 
 static void watchReloads(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
     for (NSString *name in @[@"reloadData", @"reloadSections:withRowAnimation:", @"reloadRowsAtIndexPaths:withRowAnimation:",
                              @"insertRowsAtIndexPaths:withRowAnimation:", @"deleteRowsAtIndexPaths:withRowAnimation:",
                              @"insertSections:withRowAnimation:", @"deleteSections:withRowAnimation:", @"endUpdates"]) {
@@ -271,6 +276,13 @@ static void watchReloads(void) {
             }));
         }
     }
+    });
+}
+
+// Changes to a table post UChatInfoChangedNotification with its owner as the object.
+void UWatchTable(UITableView *tv, UIViewController *owner) {
+    watchReloads();
+    if (tv && objc_getAssociatedObject(tv, kOwnerKey) != owner) objc_setAssociatedObject(tv, kOwnerKey, owner, OBJC_ASSOCIATION_ASSIGN);
 }
 
 #pragma mark - development dump
@@ -314,7 +326,7 @@ static void addCard(UIViewController *vc) {
     if (objc_getAssociatedObject(vc, kCardKey)) return;
     UITableView *tv = tableOf(vc);
     if (!tv) return;
-    objc_setAssociatedObject(tv, kOwnerKey, vc, OBJC_ASSOCIATION_ASSIGN);
+    UWatchTable(tv, vc);
     UIViewController *card = UChatInfoCard(vc);
     if (!card) return;
     objc_setAssociatedObject(vc, kCardKey, card, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -337,11 +349,55 @@ static void after(Class c, SEL s, void (^then)(UIViewController *)) {
     if (!class_addMethod(c, s, imp, types)) method_setImplementation(m, imp);
 }
 
+// -unslop.tabledump <controller class>: the rows of any screen whose controller is its
+// table's data source, with the titles of each row's swipe actions (not run).
+static void installTableDump(void) {
+    NSString *name = [NSUserDefaults.standardUserDefaults stringForKey:@"unslop.tabledump"];
+    Class c = name ? NSClassFromString(name) : nil;
+    if (!c) return;
+    SEL s = @selector(viewDidAppear:);
+    Method m = class_getInstanceMethod(c, s);
+    void (*orig)(id, SEL, BOOL) = (void *)method_getImplementation(m);
+    IMP imp = imp_implementationWithBlock(^(UIViewController *vc, BOOL a) {
+        orig(vc, s, a);
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            NSMutableArray *lines = [NSMutableArray arrayWithObject:[NSString stringWithFormat:@"## table %@", name]];
+            UITableView *tv = tableOf(vc);
+            int n = 0;
+            for (NSDictionary *sec in UChatInfoSections(vc)) {
+                [lines addObject:[NSString stringWithFormat:@"# section %@", sec[@"title"]]];
+                for (NSDictionary *r in sec[@"rows"]) {
+                    if (n++ > 12) break;
+                    NSMutableArray *t = [NSMutableArray array];
+                    for (NSDictionary *x in r[@"texts"]) [t addObject:[NSString stringWithFormat:@"'%@'#%@", x[@"text"], x[@"color"]]];
+                    NSMutableArray *swipes = [NSMutableArray array];
+                    SEL sw = @selector(tableView:trailingSwipeActionsConfigurationForRowAtIndexPath:);
+                    id dl = tv.delegate ?: (id)vc;
+                    if ([dl respondsToSelector:sw]) {
+                        UISwipeActionsConfiguration *cfg = ((id (*)(id, SEL, id, id))objc_msgSend)(dl, sw, tv, [NSIndexPath indexPathForRow:[r[@"row"] integerValue] inSection:[r[@"section"] integerValue]]);
+                        for (UIContextualAction *a in cfg.actions) [swipes addObject:a.title ?: @"(untitled)"];
+                    }
+                    [lines addObject:[NSString stringWithFormat:@"  [%@.%@] %@ acc=%@ icons=%@ pics=%lu texts=%@ swipe=%@", r[@"section"], r[@"row"], r[@"class"], r[@"accessory"],
+                                      [r[@"icons"] componentsJoinedByString:@","], (unsigned long)[r[@"pictures"] count], [t componentsJoinedByString:@" "], [swipes componentsJoinedByString:@","]]];
+                }
+            }
+            for (NSString *sn in @[@"tableView:didSelectRowAtIndexPath:", @"tableView:trailingSwipeActionsConfigurationForRowAtIndexPath:"]) {
+                IMP ip = class_getMethodImplementation(object_getClass(vc), NSSelectorFromString(sn));
+                Dl_info di;
+                if (ip && dladdr((void *)ip, &di))
+                    [lines addObject:[NSString stringWithFormat:@"imp %@ %s +0x%lx", sn, di.dli_fname ? strrchr(di.dli_fname, '/') : "", (unsigned long)((uintptr_t)ip - (uintptr_t)di.dli_fbase)]];
+            }
+            UDevLog([lines componentsJoinedByString:@"\n"]);
+        });
+    });
+    if (!class_addMethod(c, s, imp, method_getTypeEncoding(m))) method_setImplementation(m, imp);
+}
+
 void UInstallChatInfo(void) {
+    installTableDump();
     Class c = NSClassFromString(@"ViberChatInfo.ChatInfoViewController");
     if (!c) { ULOG(@"chat info: controller missing"); return; }
     if (UPref(@"theme.chatinfo")) {
-        watchReloads();
         after(c, @selector(viewWillAppear:), ^(UIViewController *vc) { addCard(vc); });
         after(c, @selector(viewDidLayoutSubviews), ^(UIViewController *vc) {
             UIViewController *card = objc_getAssociatedObject(vc, kCardKey);

@@ -108,6 +108,19 @@ void UChatInfoToggle(UIViewController *vc, NSInteger section, NSInteger row, BOO
 void UChatInfoHeaderAction(UIViewController *vc, NSString *name);
 void UChatInfoHideViber(UIViewController *vc, UIView *card);
 extern NSString *const UChatInfoChangedNotification;
+void UWatchTable(UITableView *tv, UIViewController *owner);   // its changes post UChatInfoChangedNotification for owner
+void UInstallCalls(void);   // Native calls: the Calls tab as the Phone app's recents
+// For CallsUI.swift: Viber's recent calls and their actions.
+BOOL UCallsShowingRecents(UIViewController *calls);   // Viber's Recent segment is the one shown
+void UCallsOpen(UIViewController *calls, NSInteger section, NSInteger row);   // Viber's own row tap: call details
+BOOL UCallsCanDelete(UIViewController *calls, NSInteger section, NSInteger row);
+void UCallsDelete(UIViewController *calls, NSInteger section, NSInteger row);
+void UCallsKeypad(UIViewController *calls);
+void UCallsShowContacts(UIViewController *calls);
+UIViewController *UCallsRecentsController(UIViewController *calls);
+UIImage *UCallsAvatar(UIViewController *calls, NSInteger section, NSInteger row);
+void UCallsDev(NSString *command);   // for -unslop.devscript
+void UInstallDevScript(void);
 BOOL UIsAccentColor(UIColor *c);   // the accent or Viber's purple   // Native look: one switch color, monochrome bar glyphs and text
 NSString *UAccentNameFor(NSString *accentID);
 UIColor *UMapBubbleColor(UIColor *c);   // exposed for tests

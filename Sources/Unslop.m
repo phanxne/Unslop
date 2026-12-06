@@ -128,6 +128,7 @@ static void installAll(void) {
         UInstallAppGroupFallback();       // before Viber touches its shared container
         UInstallTouchLock();
         UInstallUIDump();
+        UInstallDevScript();              // development only: -unslop.devscript
         UInstallSettingsRow();            // always: the way into Unslop, also when it is off
         if (USafeModeSkipHooks()) {       // Unslop off or safe mode: settings button only
             UInstallSettingsEntry();
