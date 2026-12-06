@@ -134,6 +134,10 @@ void UInstallSettingsPages(void);   // Native settings pages: Viber's Settings p
 NSArray *USettingsPageSections(UIViewController *vc);   // [{header, footer, rows: [{title, subtitle, value, icon, switch, enabled, section, row}]}]
 void USettingsPageSelect(UIViewController *vc, NSInteger section, NSInteger row);
 void USettingsPageToggle(UIViewController *vc, NSInteger section, NSInteger row, BOOL on);
+void USettingsPageChoose(UIViewController *vc, NSInteger section, NSInteger row, NSInteger index);
+void USettingsPageFooterLink(UIViewController *vc, NSInteger section);
+NSArray *USettingsPageExtra(UIViewController *vc);   // sections above the page's rows (Storage)
+void USettingsPageAction(UIViewController *vc, NSString *action);
 BOOL UIsAccentColor(UIColor *c);   // the accent or Viber's purple   // Native look: one switch color, monochrome bar glyphs and text
 NSString *UAccentNameFor(NSString *accentID);
 UIColor *UMapBubbleColor(UIColor *c);   // exposed for tests

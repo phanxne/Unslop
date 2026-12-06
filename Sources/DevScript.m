@@ -10,6 +10,10 @@
 //   pop           go back one screen
 //   toggle:T=on|off  Native settings pages: flip the switch of row T (local settings only)
 //   state:T       log the switch state of row T as Viber's own page has it
+//   footlink:T    open the link in the description under row T (view only)
+//   pick:T        open row T through the native settings page (as a tap in it does)
+//   rows          log the rows the native settings page reads (titles and kinds only)
+//   langreset     drop the app's own language override (follow the phone's language again)
 // Nothing here taps rows, calls, sends or edits anything.
 #import <objc/message.h>
 #import "Unslop.h"
@@ -57,7 +61,18 @@ static BOOL hasText(UIView *v, NSString *t) {
     return NO;
 }
 
+static void logButtons(UIView *v) {
+    if ([v isKindOfClass:UIButton.class]) {
+        UIButton *b = (UIButton *)v;
+        UDevLog([NSString stringWithFormat:@"devscript: button '%@' sel=%d en=%d bg=%@ cfgbg=%@ title=%@ tint=%@", b.currentTitle ?: b.configuration.title,
+                 b.isSelected, b.isEnabled, b.backgroundColor, b.configuration.background.backgroundColor, b.currentTitleColor, b.tintColor]);
+    }
+    for (UIView *s in v.subviews) logButtons(s);
+}
+
 static void openRow(NSString *title) {
+    // Language leaves the app (the system's language page) and has changed the app's language before.
+    if ([title isEqual:@"Language"]) { UDevLog(@"devscript: Language is not opened by scripts"); return; }
     UITableView *tv = tableIn(topVC().view);
     if (!tv) { UDevLog(@"devscript: no table"); return; }
     for (NSInteger s = 0; s < tv.numberOfSections; s++)
@@ -110,8 +125,33 @@ static void run(NSArray<NSString *> *steps, NSUInteger i) {
     else if ([op isEqual:@"row"]) openRow(arg);
     else if ([op isEqual:@"toggle"]) toggleRow(arg, YES);
     else if ([op isEqual:@"state"]) toggleRow(arg, NO);
+    else if ([op isEqual:@"footlink"]) {
+        for (NSDictionary *sec in USettingsPageSections(topVC())) for (NSDictionary *r in sec[@"rows"])
+            if ([r[@"title"] isEqual:arg]) { UDevLog([NSString stringWithFormat:@"devscript: link %@", sec[@"footerLink"]]); USettingsPageFooterLink(topVC(), [sec[@"section"] integerValue]); }
+    }
+    else if ([op isEqual:@"pick"]) {
+        for (NSDictionary *sec in USettingsPageSections(topVC())) for (NSDictionary *r in sec[@"rows"])
+            if ([r[@"title"] isEqual:arg] && !r[@"switch"] && !r[@"button"]) USettingsPageSelect(topVC(), [r[@"section"] integerValue], [r[@"row"] integerValue]);
+    }
+    else if ([op isEqual:@"rows"]) {
+        for (NSDictionary *sec in USettingsPageSections(topVC())) {
+            NSMutableArray *t = [NSMutableArray array];
+            for (NSDictionary *r in sec[@"rows"]) [t addObject:[NSString stringWithFormat:@"%@%@", r[@"title"], r[@"button"] ? @"(choice)" : r[@"switch"] ? @"(switch)" : @""]];
+            UDevLog([NSString stringWithFormat:@"devscript: [%@] %@ | %@", sec[@"section"], sec[@"header"] ?: @"", [t componentsJoinedByString:@", "]]);
+        }
+    }
+    else if ([op isEqual:@"buttons"]) logButtons(topVC().view);
+    else if ([op isEqual:@"langreset"]) {
+        NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+        UDevLog([NSString stringWithFormat:@"devscript: languages were %@", [[d persistentDomainForName:NSBundle.mainBundle.bundleIdentifier][@"AppleLanguages"] componentsJoinedByString:@","]]);
+        [d removeObjectForKey:@"AppleLanguages"];
+        [d synchronize];
+    }
     else if ([op isEqual:@"pop"]) [topVC().navigationController popViewControllerAnimated:NO];
-    UDevLog([NSString stringWithFormat:@"devscript: %@ top=%@", step, NSStringFromClass(topVC().class)]);
+    UIViewController *shown = tabs(keyWindow().rootViewController).presentedViewController;
+    if ([shown isKindOfClass:UINavigationController.class]) shown = ((UINavigationController *)shown).topViewController;
+    UDevLog([NSString stringWithFormat:@"devscript: %@ top=%@%@", step, NSStringFromClass(topVC().class),
+             shown ? [@" presented=" stringByAppendingString:NSStringFromClass(shown.class)] : @""]);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ run(steps, i + 1); });
 }
 

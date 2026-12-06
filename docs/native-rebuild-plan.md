@@ -92,13 +92,15 @@ editor), then grouped rows for Viber's settings, folders, My Notes, the remainin
 features and Unslop. Viber's Settings pages become the same SwiftUI rows, with system
 disclosure indicators, footers for descriptions and one capitalization style.
 
-*In progress (2026-12-06):* the More screen is done: `More.m` reads Viber's rows (minus the
+*Done (2026-12-06):* the More screen is done: `More.m` reads Viber's rows (minus the
 ones Unslop hides) and its profile header and forwards taps; `MoreUI.swift` draws the list;
 `Tabs.m` names the tab. `SettingsPages.m` and `SettingsPagesUI.swift` do the same for
-Viber's Settings screen and its list pages (Account, Privacy, Notifications, Calls and
-Messages, Media, General): rows, switches, values, headers and footers are read through the
-page's table, switches flip Viber's own. Left: Storage, Appearance and Language, which are
-Viber's own custom screens, and tappable links in footers.
+Viber's Settings screen and its pages: rows, switches, values, headers and footers are read
+through each page's table, switches flip Viber's own, rows of option buttons become
+checkmark rows (Appearance), footer links call Viber's link label, and Storage's status view
+becomes value rows and a Clear Cache button row. Language opens the system's own page for
+the app, so it stays as it is. Left: per-chat storage files and the chat theme picker are
+Viber's own screens (later phases).
 
 ## Phase 4: Chats list
 

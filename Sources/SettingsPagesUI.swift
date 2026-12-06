@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Native settings pages: Viber's Settings screen and its pages drawn as the Settings app
 // (SettingsPages.m reads them). Stock inset grouped list rows with system switches, values
-// and disclosure indicators, section headers, descriptions as footers and one
-// capitalization style for row titles.
+// and disclosure indicators, checkmark rows for options, section headers, descriptions as
+// footers (their links tappable) and one capitalization style for row titles.
 import UIKit
 
 private struct PageRow {
@@ -13,13 +13,19 @@ private struct PageRow {
     let subtitle: String?
     let value: String?
     let icon: UIImage?
+    let round: Bool
     let isOn: Bool?
+    let check: Bool?
+    let button: Int?
+    let action: String?
     let enabled: Bool
 }
 
 private struct PageSection {
     let header: String?
     let footer: String?
+    let footerLink: String?
+    let viberSection: Int?
     let rows: [String]
 }
 
@@ -47,6 +53,7 @@ private final class PageCard: UIViewController, UICollectionViewDelegate {
     private var rows: [String: PageRow] = [:]
     private var sections: [PageSection] = []
     private var pending = false
+    private var loading = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -76,7 +83,22 @@ private final class PageCard: UIViewController, UICollectionViewDelegate {
         let footer = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(elementKind: UICollectionView.elementKindSectionFooter) {
             [weak self] view, _, ip in
             var c = UIListContentConfiguration.groupedFooter()
-            c.text = self?.sections.indices.contains(ip.section) == true ? self?.sections[ip.section].footer : nil
+            let sec = self?.sections.indices.contains(ip.section) == true ? self?.sections[ip.section] : nil
+            view.gestureRecognizers?.forEach { view.removeGestureRecognizer($0) }
+            view.accessibilityTraits = .staticText
+            if let sec, let text = sec.footer, let link = sec.footerLink, let vs = sec.viberSection {
+                // The link in the description is tappable and in the tint color, as in Settings.
+                let a = NSMutableAttributedString(string: text, attributes: [.foregroundColor: UIColor.secondaryLabel])
+                a.addAttribute(.foregroundColor, value: UIColor.tintColor, range: (text as NSString).range(of: link, options: .backwards))
+                c.attributedText = a
+                view.isUserInteractionEnabled = true
+                view.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(PageCard.footerTapped(_:))))
+                view.tag = vs
+                view.accessibilityTraits = .link
+                view.accessibilityHint = link
+            } else {
+                c.text = sec?.footer
+            }
             view.contentConfiguration = c
         }
         source = UICollectionViewDiffableDataSource(collectionView: collection) { cv, ip, id in
@@ -94,6 +116,10 @@ private final class PageCard: UIViewController, UICollectionViewDelegate {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         reload()
+        // Viber fills some values in after the page appears (Storage's sizes).
+        for t in [0.6, 1.5, 3.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + t) { [weak self] in self?.reload() }
+        }
     }
 
     @objc private func changed(_ n: Notification) {
@@ -113,18 +139,27 @@ private final class PageCard: UIViewController, UICollectionViewDelegate {
 
     private func reload() {
         guard let viber else { return }
-        let raw = USettingsPageSections(viber) as? [[String: Any]] ?? []
+        let extra = USettingsPageExtra(viber) as? [[String: Any]] ?? []
+        let raw = extra + (USettingsPageSections(viber) as? [[String: Any]] ?? [])
         rows = [:]
         sections = []
+        loading = false
         var snap = NSDiffableDataSourceSnapshot<Int, String>()
         var lastSingle = false
         for (i, sec) in raw.enumerated() {
+            if (sec["loading"] as? NSNumber)?.boolValue == true { loading = true }
             var ids: [String] = []
-            for r in sec["rows"] as? [[String: Any]] ?? [] {
-                let s = r["section"] as? Int ?? 0, n = r["row"] as? Int ?? 0
-                let row = PageRow(id: "\(s).\(n)", section: s, row: n, title: titleCase(r["title"] as? String ?? ""),
-                                  subtitle: r["subtitle"] as? String, value: r["value"] as? String, icon: r["icon"] as? UIImage,
-                                  isOn: (r["switch"] as? NSNumber)?.boolValue, enabled: (r["enabled"] as? NSNumber)?.boolValue ?? true)
+            for (k, r) in (sec["rows"] as? [[String: Any]] ?? []).enumerated() {
+                let s = r["section"] as? Int ?? -1, n = r["row"] as? Int ?? k
+                let button = (r["button"] as? NSNumber)?.intValue
+                let round = (r["round"] as? NSNumber)?.boolValue ?? false
+                let title = r["title"] as? String ?? ""
+                let id = s < 0 ? "x\(i).\(k)" : button.map { "\(s).\(n).\($0)" } ?? "\(s).\(n)"
+                // Names of people and chats keep their own spelling.
+                let row = PageRow(id: id, section: s, row: n, title: round ? title : titleCase(title),
+                                  subtitle: r["subtitle"] as? String, value: r["value"] as? String, icon: r["icon"] as? UIImage, round: round,
+                                  isOn: (r["switch"] as? NSNumber)?.boolValue, check: (r["check"] as? NSNumber)?.boolValue, button: button,
+                                  action: r["action"] as? String, enabled: (r["enabled"] as? NSNumber)?.boolValue ?? true)
                 rows[row.id] = row
                 ids.append(row.id)
             }
@@ -132,12 +167,13 @@ private final class PageCard: UIViewController, UICollectionViewDelegate {
             // between them (no description above, no header) share one group, as in the
             // Settings app. Groups Viber made itself stay apart.
             let header = sec["header"] as? String, footer = sec["footer"] as? String
-            let single = ids.count == 1
+            let link = sec["footerLink"] as? String, vs = (sec["section"] as? NSNumber)?.intValue
+            let single = ids.count == 1 && rows[ids[0]]?.check == nil && rows[ids[0]]?.action == nil
             defer { lastSingle = single }
             if i > 0, single, lastSingle, header == nil, let last = sections.last, last.footer == nil {
-                sections[sections.count - 1] = PageSection(header: last.header, footer: footer, rows: last.rows + ids)
+                sections[sections.count - 1] = PageSection(header: last.header, footer: footer, footerLink: link, viberSection: vs, rows: last.rows + ids)
             } else {
-                sections.append(PageSection(header: header, footer: footer, rows: ids))
+                sections.append(PageSection(header: header, footer: footer, footerLink: link, viberSection: vs, rows: ids))
             }
         }
         for (i, sec) in sections.enumerated() {
@@ -147,6 +183,9 @@ private final class PageCard: UIViewController, UICollectionViewDelegate {
         snap.reconfigureItems(snap.itemIdentifiers)
         source.apply(snap, animatingDifferences: false)
         collection.collectionViewLayout.invalidateLayout()
+        if loading {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.reload() }
+        }
     }
 
     private func configure(_ cell: UICollectionViewListCell, _ id: String) {
@@ -157,12 +196,24 @@ private final class PageCard: UIViewController, UICollectionViewDelegate {
         c.secondaryTextProperties.color = .secondaryLabel
         c.image = it.icon
         if it.icon != nil {
-            c.imageProperties.maximumSize = CGSize(width: 29, height: 29)
-            c.imageProperties.reservedLayoutSize = CGSize(width: 29, height: 29)
+            let side: CGFloat = it.round ? 36 : 29
+            c.imageProperties.maximumSize = CGSize(width: side, height: side)
+            c.imageProperties.reservedLayoutSize = CGSize(width: side, height: side)
+            if it.round { c.imageProperties.cornerRadius = side / 2 }
         }
         c.textProperties.color = it.enabled ? .label : .secondaryLabel
+        if it.action != nil { c.textProperties.color = it.enabled ? .tintColor : .secondaryLabel }
         cell.contentConfiguration = c
-        if let on = it.isOn {
+        cell.accessibilityTraits.remove(.selected)
+        if let checked = it.check {
+            cell.accessories = checked ? [.checkmark()] : []
+            if checked { cell.accessibilityTraits.insert(.selected) }
+        } else if it.section < 0 && it.action == nil {
+            // Information only (Storage's sizes).
+            cell.accessories = it.value.map { [.label(text: $0, options: .init(tintColor: .secondaryLabel))] } ?? []
+        } else if it.action != nil {
+            cell.accessories = it.value.map { [.label(text: $0, options: .init(tintColor: .secondaryLabel))] } ?? []
+        } else if let on = it.isOn {
             let sw = UISwitch()
             sw.isOn = on
             sw.isEnabled = it.enabled
@@ -182,15 +233,25 @@ private final class PageCard: UIViewController, UICollectionViewDelegate {
         }
     }
 
+    @objc private func footerTapped(_ g: UITapGestureRecognizer) {
+        guard let viber, let v = g.view else { return }
+        USettingsPageFooterLink(viber, v.tag)
+    }
+
     func collectionView(_ cv: UICollectionView, shouldHighlightItemAt ip: IndexPath) -> Bool {
         guard let id = source.itemIdentifier(for: ip), let it = rows[id] else { return false }
-        return it.isOn == nil
+        return it.isOn == nil && (it.section >= 0 || it.action != nil)
     }
 
     func collectionView(_ cv: UICollectionView, didSelectItemAt ip: IndexPath) {
         cv.deselectItem(at: ip, animated: true)
-        guard let viber, let id = source.itemIdentifier(for: ip), let it = rows[id], it.isOn == nil else { return }
-        USettingsPageSelect(viber, it.section, it.row)
+        guard let viber, let id = source.itemIdentifier(for: ip), let it = rows[id], it.isOn == nil, it.enabled else { return }
+        if let action = it.action { USettingsPageAction(viber, action) }
+        else if let b = it.button { USettingsPageChoose(viber, it.section, it.row, b) }
+        else { USettingsPageSelect(viber, it.section, it.row) }
+        if it.action != nil || it.button != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.reload() }
+        }
     }
 }
 
