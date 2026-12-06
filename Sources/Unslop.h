@@ -130,6 +130,17 @@ void UMoreSelect(UIViewController *more, NSInteger section, NSInteger row);
 void UMoreOpenProfile(UIViewController *more);
 void UMoreQR(UIViewController *more);
 void UMoreDev(NSString *command);
+void UInstallChats(void);   // Native chat list: Chats as the Messages list
+NSInteger UChatsCount(UIViewController *vc);
+NSDictionary *UChatsRow(UIViewController *vc, NSInteger index);   // {name, preview, date, unread, muted, verified, avatar, hidden, section, row}
+NSDictionary *UChatsLoadedAvatars(void);
+void UChatsOpen(UIViewController *vc, NSInteger section, NSInteger row);
+UISwipeActionsConfiguration *UChatsSwipe(UIViewController *vc, NSInteger section, NSInteger row, BOOL leading);
+UIContextMenuConfiguration *UChatsMenu(UIViewController *vc, NSInteger section, NSInteger row);
+void UChatsDev(NSString *command);
+void UChatsLoadMore(UIViewController *vc);
+void UChatsSearchTab(UITabBarController *t);   // after the tab layout is set
+void UChatsShowChats(void);
 void UInstallSettingsPages(void);   // Native settings pages: Viber's Settings pages as stock rows
 NSArray *USettingsPageSections(UIViewController *vc);   // [{header, footer, rows: [{title, subtitle, value, icon, switch, enabled, section, row}]}]
 void USettingsPageSelect(UIViewController *vc, NSInteger section, NSInteger row);

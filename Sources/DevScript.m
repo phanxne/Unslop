@@ -6,6 +6,7 @@
 //   snap:NAME     save the screen to Library/Caches/unslop-snap-NAME.png
 //   calls:CMD     Native calls: filter=All|Missed|Viber|Viber Out, contacts, recents
 //   more:CMD      Native settings tab: open=<row title>, profile (view only), back
+//   chats:CMD     Native chat list: rows (count and timing only), scroll=Y
 //   row:TITLE     open the row with this title in the top screen's table (navigation rows only)
 //   pop           go back one screen
 //   toggle:T=on|off  Native settings pages: flip the switch of row T (local settings only)
@@ -123,11 +124,24 @@ static void run(NSArray<NSString *> *steps, NSUInteger i) {
     else if ([op isEqual:@"calls"]) UCallsDev(arg);
     else if ([op isEqual:@"more"]) UMoreDev(arg);
     else if ([op isEqual:@"row"]) openRow(arg);
+    else if ([op isEqual:@"chats"]) UChatsDev(arg);
     else if ([op isEqual:@"toggle"]) toggleRow(arg, YES);
     else if ([op isEqual:@"state"]) toggleRow(arg, NO);
     else if ([op isEqual:@"footlink"]) {
         for (NSDictionary *sec in USettingsPageSections(topVC())) for (NSDictionary *r in sec[@"rows"])
             if ([r[@"title"] isEqual:arg]) { UDevLog([NSString stringWithFormat:@"devscript: link %@", sec[@"footerLink"]]); USettingsPageFooterLink(topVC(), [sec[@"section"] integerValue]); }
+    }
+    else if ([op isEqual:@"alert"]) {   // answers a shown alert with the named button
+        UIAlertAction *hit = nil; UIViewController *shown = nil;
+        for (UIScene *sc in UIApplication.sharedApplication.connectedScenes) if ([sc isKindOfClass:UIWindowScene.class])
+            for (UIWindow *w in ((UIWindowScene *)sc).windows) {
+                UIViewController *p = w.rootViewController.presentedViewController;
+                if ([p isKindOfClass:UIAlertController.class])
+                    for (UIAlertAction *a in ((UIAlertController *)p).actions) if ([a.title isEqual:arg]) { hit = a; shown = p; }
+            }
+        void (^h)(UIAlertAction *) = hit ? [hit valueForKey:@"handler"] : nil;
+        if (hit) [shown dismissViewControllerAnimated:YES completion:^{ if (h) h(hit); }];
+        UDevLog(hit ? [NSString stringWithFormat:@"devscript: alert %@", arg] : @"devscript: no such alert");
     }
     else if ([op isEqual:@"pick"]) {
         for (NSDictionary *sec in USettingsPageSections(topVC())) for (NSDictionary *r in sec[@"rows"])

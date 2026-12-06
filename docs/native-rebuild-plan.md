@@ -108,6 +108,16 @@ Rows rebuilt as Messages rows in a SwiftUI `List` (monogram avatars, swipe actio
 menu), the folder filter menu kept, search in the bottom search position, compose and camera
 as toolbar buttons. Full-width separators under the large title go.
 
+*In progress (2026-12-07):* `Chats.m` reads Viber's chat rows through its table (name, preview,
+time, unread, muted, verified, picture) and forwards taps, swipe actions and loading older
+chats; `ChatsUI.swift` draws a plain `UICollectionView` list of SwiftUI Messages rows. Viber's
+list has no context menu, so the long press menu offers its swipe actions. Search is the iOS 26
+`UISearchTab`, holding Viber's own search controller. Converting the tab bar to `UITab`s makes
+`viewControllers` empty, so Unslop maps selection by screen or index (for callers outside
+UIKit) to the tabs, reuses one `UITab` per screen (UIKit asserts otherwise) and answers
+`tabBarController:shouldSelectTab:` for shortcut tabs and the last tab. Left: the search
+results are still Viber's views.
+
 ## Phase 5: Attachments
 
 Every type in the + menu (Camera, Photos, Files, Location, Contact, Poll, Stickers and GIFs,

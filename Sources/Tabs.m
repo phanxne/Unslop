@@ -465,6 +465,18 @@ static void hookDelegate(UITabBarController *tbc) {
         if (ok) UTabsUserPicked(tabID(v));
         return ok;
     }), m ? method_getTypeEncoding(m) : "B@:@@");
+    // With tabs (the search tab) UIKit asks by tab instead: answer for the tab's screen.
+    if (@available(iOS 18, *)) {
+        SEL ts = @selector(tabBarController:shouldSelectTab:);
+        Method tm = class_getInstanceMethod(k, ts);
+        BOOL (*torig)(id, SEL, id, id) = tm ? (void *)method_getImplementation(tm) : NULL;
+        class_replaceMethod(k, ts, imp_implementationWithBlock(^BOOL(id me, UITabBarController *t, UITab *tab) {
+            if (torig && !torig(me, ts, t, tab)) return NO;
+            if ([tab isKindOfClass:UISearchTab.class]) return YES;
+            UIViewController *v = tab.viewController;
+            return v ? ((BOOL (*)(id, SEL, id, id))objc_msgSend)(me, sel, t, v) : YES;
+        }), "B@:@@");
+    }
 }
 
 #pragma mark - applying
@@ -581,6 +593,7 @@ static void UTabsApplyNow(void) {
     if (sel && [out containsObject:sel]) t.selectedViewController = sel;
     hookDelegate(t);
     UInstallSettingsGesture(t);
+    UChatsSearchTab(t);
     ULOG(@"tabs: applied live");
 }
 
@@ -621,7 +634,7 @@ void UInstallTabs(void) {
                 @catch (NSException *e) { ULOG(@"tabs: layout failed (%@), keeping Viber's tabs", e.name); out = vcs; }
             }
             gOrigSet(s, @selector(setViewControllers:animated:), out, a);
-            if (main) { hookDelegate(s); UInstallSettingsGesture(s); }
+            if (main) { hookDelegate(s); UInstallSettingsGesture(s); UChatsSearchTab(s); }
         }), method_getTypeEncoding(m));
     ULOG(@"tabs hooked");
 }
