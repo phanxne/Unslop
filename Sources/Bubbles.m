@@ -26,6 +26,16 @@ static UIView *bubbleOf(UIView *mv) {
 static BOOL isOutgoing(UIView *mv) { return [val(val(mv, @"data"), @"isOutgoing") boolValue]; }
 static BOOL isFirst(UIView *mv) { return [objc_getAssociatedObject(val(mv, @"data"), kFirstKey) boolValue]; }
 
+// In groups Viber rounds every corner of a received bubble, so a new run from someone else
+// is told by its sender (or by the name Viber shows over a run's first bubble).
+static BOOL newSender(UIView *mv, UIView *next) {
+    if (isOutgoing(next)) return NO;
+    id d = val(mv, @"data"), n = val(next, @"data");
+    if ([val(n, @"shouldShowPersonName") boolValue]) return YES;
+    id a = val(d, @"memberID"), b = val(n, @"memberID");
+    return a && b && ![a isEqual:b];
+}
+
 // A filled bubble (text, voice, links): one with a background color of its own. Photos and
 // stickers are left without a tail, as their pictures fill the bubble.
 static UIColor *fillOf(UIView *bubble) {
@@ -136,7 +146,7 @@ static void markRunEnds(UICollectionView *cv) {
         NSNumber *last = nil;
         if (i + 1 < views.count) {
             UIView *next = views[i + 1];
-            last = @(isFirst(next) || isOutgoing(next) != isOutgoing(mv));
+            last = @(isFirst(next) || isOutgoing(next) != isOutgoing(mv) || newSender(mv, next));
         } else if (paths[i].section == lastSection && paths[i].item == lastItem) {
             last = @YES;
         }
