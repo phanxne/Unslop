@@ -225,6 +225,9 @@ static void collectImages(UIView *v, NSMutableString *out, int depth) {
                 id n = [img.imageAsset valueForKey:@"assetName"];
                 if ([n isKindOfClass:NSString.class]) [out appendFormat:@"%@ ", n];
             } @catch (NSException *e) {}
+            // Native look swaps icons for SF Symbols and tiles; those carry the old name.
+            NSString *src = UImageSourceName(img);
+            if (src) [out appendFormat:@"%@ ", src];
             [out appendFormat:@"%@ ", img.description];
         }
     }
@@ -1143,8 +1146,8 @@ static void hideCameraButton(void) {
 // First-use tips: Viber asks each of these before showing a tip banner or tooltip (the
 // My Notes reminder and hide-completed banners, swipe to reply, polls, Viber Pay and
 // disappearing messages in the chat bar, the AI hint, group call discovery, the silence
-// unknown callers banner). Every answer is no. Spam and safety warnings are not tips and
-// are left alone.
+// unknown callers banner). Every answer is no, and "NEW" badges are hidden. Spam and
+// safety warnings are not tips and are left alone.
 static void hideTips(void) {
     int n = 0;
     NSArray<NSString *> *notes = @[@"shouldShowNotesRemindersBannerFor:", @"shouldShowHideCompletedNotesBanner:"];
@@ -1161,7 +1164,22 @@ static void hideTips(void) {
     n += Force(Cls(@"Viber.GroupCallsDiscoverabilityHelperDefault"),
                @[@"canShowDiscoverabilityTooltipFor:membersCount:", @"canShowDiscoverabilityTooltipForOutgoingCallScreen"], NO);
     n += Force(Cls(@"ViberCalls.SilenceOOABCallsFTUEManagerImpl"), @[@"shouldShowFTUEBanner"], NO);
-    ULOG(@"hide tips hooked (%d of 16)", n);
+    // "NEW" after a row title (More, chat info): a last word in its own color, in the
+    // title's attributed text. Only that word goes; any other text is left as it is.
+    Method sat = class_getInstanceMethod(UILabel.class, @selector(setAttributedText:));
+    void (*oSAT)(id, SEL, NSAttributedString *) = (void *)method_getImplementation(sat);
+    method_setImplementation(sat, imp_implementationWithBlock(^(UILabel *l, NSAttributedString *t) {
+        NSString *str = t.string;
+        if (str.length > 4 && [str hasSuffix:@" NEW"]) {
+            NSUInteger at = str.length - 3;
+            id badgeColor = [t attribute:NSForegroundColorAttributeName atIndex:at effectiveRange:NULL];
+            id titleColor = [t attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL];
+            if (badgeColor && ![badgeColor isEqual:titleColor]) t = [t attributedSubstringFromRange:NSMakeRange(0, at - 1)];
+        }
+        oSAT(l, @selector(setAttributedText:), t);
+    }));
+    n++;
+    ULOG(@"hide tips hooked (%d of 17)", n);
 }
 
 // "Profile info / Enter your details": Viber's launch sequence asks this manager

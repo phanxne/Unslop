@@ -87,6 +87,7 @@ void UInstallGlassInput(void);       // Native chat: glass message field and + b
 void UInstallChatChrome(void);       // Native chat: plain day headers, glass jump button
 void UInstallNativeAssets(void);   // SF fonts and SF Symbols (Native.m), part of Native look
 NSDictionary<NSString *, NSString *> *USymbolTable(void);   // the bulk of the icon map (Symbols.m)
+NSString *UImageSourceName(UIImage *img);   // the Viber icon a Native look image replaced, or nil
 UIImage *UTileImage(NSString *spec, CGFloat side);   // "symbol@color": an iOS Settings icon tile
 // Accent color: "viber" (unchanged), a preset ID ("blue", "indigo", ...) or "#RRGGBB".
 NSString *UAccentID(void);

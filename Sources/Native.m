@@ -311,6 +311,13 @@ static UIconLook lookOf(UIImage *img) {
 }
 
 static char kTileKey;   // a tile keeps its colors when Viber asks for a template of it
+static char kSourceKey; // the name of the Viber icon an image replaces
+
+// The Viber icon a replacement image stands for, so code that recognizes rows by their
+// icon (Hide.m) still does when Native look has swapped the icon.
+NSString *UImageSourceName(UIImage *img) {
+    return img ? objc_getAssociatedObject(img, &kSourceKey) : nil;
+}
 
 static NSDictionary<NSString *, UIColor *> *TileColors(void) {
     static NSDictionary *d; static dispatch_once_t once;
@@ -467,6 +474,7 @@ static UIImage *nativeIcon(NSString *name, UIImage *orig) {
     UIImage *hit = [cache objectForKey:key];
     if (hit) return hit;
     UIImage *out = symbolImage(symbol, orig) ?: orig;
+    if (out != orig) objc_setAssociatedObject(out, &kSourceKey, name, OBJC_ASSOCIATION_COPY_NONATOMIC);
     [cache setObject:out forKey:key];
     return out;
 }
@@ -476,7 +484,10 @@ static void hookImages(void) {
     UIImage *(*oRM)(id, SEL, UIImageRenderingMode) = (void *)method_getImplementation(rm);
     method_setImplementation(rm, imp_implementationWithBlock(^UIImage *(UIImage *img, UIImageRenderingMode mode) {
         if (mode == UIImageRenderingModeAlwaysTemplate && objc_getAssociatedObject(img, &kTileKey)) return img;
-        return oRM(img, @selector(imageWithRenderingMode:), mode);
+        UIImage *out = oRM(img, @selector(imageWithRenderingMode:), mode);
+        id source = objc_getAssociatedObject(img, &kSourceKey);
+        if (source && out != img) objc_setAssociatedObject(out, &kSourceKey, source, OBJC_ASSOCIATION_COPY_NONATOMIC);
+        return out;
     }));
     Class meta = object_getClass(UIImage.class);
     SEL s1 = @selector(imageNamed:);
