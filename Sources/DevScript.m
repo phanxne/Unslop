@@ -6,6 +6,10 @@
 //   snap:NAME     save the screen to Library/Caches/unslop-snap-NAME.png
 //   calls:CMD     Native calls: filter=All|Missed|Viber|Viber Out, contacts, recents
 //   more:CMD      Native settings tab: open=<row title>, profile (view only), back
+//   row:TITLE     open the row with this title in the top screen's table (navigation rows only)
+//   pop           go back one screen
+//   toggle:T=on|off  Native settings pages: flip the switch of row T (local settings only)
+//   state:T       log the switch state of row T as Viber's own page has it
 // Nothing here taps rows, calls, sends or edits anything.
 #import <objc/message.h>
 #import "Unslop.h"
@@ -35,6 +39,53 @@ static void snap(NSString *name) {
     UDevLog([NSString stringWithFormat:@"devscript: snap %@", name]);
 }
 
+static UIViewController *topVC(void) {
+    UIViewController *t = tabs(keyWindow().rootViewController).selectedViewController;
+    if ([t isKindOfClass:UINavigationController.class]) t = ((UINavigationController *)t).topViewController;
+    return t;
+}
+
+static UITableView *tableIn(UIView *v) {
+    if ([v isKindOfClass:UITableView.class]) return (UITableView *)v;
+    for (UIView *s in v.subviews) { UITableView *t = tableIn(s); if (t) return t; }
+    return nil;
+}
+
+static BOOL hasText(UIView *v, NSString *t) {
+    if ([v isKindOfClass:UILabel.class] && [((UILabel *)v).text isEqual:t]) return YES;
+    for (UIView *s in v.subviews) if (hasText(s, t)) return YES;
+    return NO;
+}
+
+static void openRow(NSString *title) {
+    UITableView *tv = tableIn(topVC().view);
+    if (!tv) { UDevLog(@"devscript: no table"); return; }
+    for (NSInteger s = 0; s < tv.numberOfSections; s++)
+        for (NSInteger r = 0; r < [tv numberOfRowsInSection:s]; r++) {
+            NSIndexPath *ip = [NSIndexPath indexPathForRow:r inSection:s];
+            UITableViewCell *c = [tv.dataSource tableView:tv cellForRowAtIndexPath:ip];
+            if (!hasText(c, title)) continue;
+            if ([tv.delegate respondsToSelector:@selector(tableView:didSelectRowAtIndexPath:)]) [tv.delegate tableView:tv didSelectRowAtIndexPath:ip];
+            return;
+        }
+    UDevLog(@"devscript: no such row");
+}
+
+static void toggleRow(NSString *arg, BOOL change) {
+    NSArray *kv = [arg componentsSeparatedByString:@"="];
+    UIViewController *vc = topVC();
+    for (NSDictionary *sec in USettingsPageSections(vc)) for (NSDictionary *r in sec[@"rows"]) {
+        if (![r[@"title"] isEqual:kv[0]] || !r[@"switch"]) continue;
+        if (change && kv.count > 1) USettingsPageToggle(vc, [r[@"section"] integerValue], [r[@"row"] integerValue], [kv[1] isEqual:@"on"]);
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            for (NSDictionary *s2 in USettingsPageSections(vc)) for (NSDictionary *r2 in s2[@"rows"])
+                if ([r2[@"title"] isEqual:kv[0]]) UDevLog([NSString stringWithFormat:@"devscript: switch %@ = %@", kv[0], r2[@"switch"]]);
+        });
+        return;
+    }
+    UDevLog(@"devscript: no such switch");
+}
+
 static void run(NSArray<NSString *> *steps, NSUInteger i) {
     if (i >= steps.count) { UDevLog(@"devscript: done"); return; }
     NSString *step = [steps[i] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
@@ -56,7 +107,11 @@ static void run(NSArray<NSString *> *steps, NSUInteger i) {
     } else if ([op isEqual:@"snap"]) snap(arg);
     else if ([op isEqual:@"calls"]) UCallsDev(arg);
     else if ([op isEqual:@"more"]) UMoreDev(arg);
-    UDevLog([NSString stringWithFormat:@"devscript: %@", step]);
+    else if ([op isEqual:@"row"]) openRow(arg);
+    else if ([op isEqual:@"toggle"]) toggleRow(arg, YES);
+    else if ([op isEqual:@"state"]) toggleRow(arg, NO);
+    else if ([op isEqual:@"pop"]) [topVC().navigationController popViewControllerAnimated:NO];
+    UDevLog([NSString stringWithFormat:@"devscript: %@ top=%@", step, NSStringFromClass(topVC().class)]);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ run(steps, i + 1); });
 }
 

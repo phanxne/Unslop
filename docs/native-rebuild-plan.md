@@ -94,7 +94,11 @@ disclosure indicators, footers for descriptions and one capitalization style.
 
 *In progress (2026-12-06):* the More screen is done: `More.m` reads Viber's rows (minus the
 ones Unslop hides) and its profile header and forwards taps; `MoreUI.swift` draws the list;
-`Tabs.m` names the tab. Viber's Settings pages are next.
+`Tabs.m` names the tab. `SettingsPages.m` and `SettingsPagesUI.swift` do the same for
+Viber's Settings screen and its list pages (Account, Privacy, Notifications, Calls and
+Messages, Media, General): rows, switches, values, headers and footers are read through the
+page's table, switches flip Viber's own. Left: Storage, Appearance and Language, which are
+Viber's own custom screens, and tappable links in footers.
 
 ## Phase 4: Chats list
 
