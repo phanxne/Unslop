@@ -280,6 +280,9 @@ static BOOL hideMoreCell(UITableViewCell *c) {
     return NO;
 }
 
+// For Native settings tab (More.m): the same rows stay out of its list.
+BOOL UHideMoreCell(UITableViewCell *c) { return hideMoreCell(c); }
+
 // Viber's own Settings screen: the Viber Plus, Viber Dating and ChatGPT entries.
 static void collectLabels(UIView *v, NSMutableArray<NSString *> *out, int depth) {
     if (depth > 8) return;

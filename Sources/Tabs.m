@@ -318,6 +318,11 @@ static void hookTabItems(void) {
 static void styleTab(UIViewController *vc, NSString *tid, ULayout *l) {
     UTabStyle *st = nil;
     NSString *title = l ? l.titles[tid] : nil, *icon = l ? l.icons[tid] : nil;
+    // Native settings tab: More is named and drawn as the Settings app unless the layout says otherwise.
+    if ([tid isEqual:@"more"] && UPref(@"theme.native") && UPref(@"theme.more")) {
+        if (!title.length) title = @"Settings";
+        if (!icon.length) icon = @"gearshape";
+    }
     if (title.length || icon.length || l.hideLabels) {
         st = UTabStyle.new; st.title = title; st.icon = icon; st.hideLabel = l.hideLabels;
     }

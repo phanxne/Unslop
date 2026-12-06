@@ -92,6 +92,10 @@ editor), then grouped rows for Viber's settings, folders, My Notes, the remainin
 features and Unslop. Viber's Settings pages become the same SwiftUI rows, with system
 disclosure indicators, footers for descriptions and one capitalization style.
 
+*In progress (2026-12-06):* the More screen is done: `More.m` reads Viber's rows (minus the
+ones Unslop hides) and its profile header and forwards taps; `MoreUI.swift` draws the list;
+`Tabs.m` names the tab. Viber's Settings pages are next.
+
 ## Phase 4: Chats list
 
 Rows rebuilt as Messages rows in a SwiftUI `List` (monogram avatars, swipe actions, context

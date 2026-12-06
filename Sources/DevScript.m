@@ -4,7 +4,8 @@
 //   wait:S        pause S seconds
 //   tab:N         select tab N
 //   snap:NAME     save the screen to Library/Caches/unslop-snap-NAME.png
-//   calls:CMD     Native calls: filter=All|Missed|Viber|Viber Out, contacts, recents, top
+//   calls:CMD     Native calls: filter=All|Missed|Viber|Viber Out, contacts, recents
+//   more:CMD      Native settings tab: open=<row title>, profile (view only), back
 // Nothing here taps rows, calls, sends or edits anything.
 #import <objc/message.h>
 #import "Unslop.h"
@@ -54,6 +55,7 @@ static void run(NSArray<NSString *> *steps, NSUInteger i) {
         }
     } else if ([op isEqual:@"snap"]) snap(arg);
     else if ([op isEqual:@"calls"]) UCallsDev(arg);
+    else if ([op isEqual:@"more"]) UMoreDev(arg);
     UDevLog([NSString stringWithFormat:@"devscript: %@", step]);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ run(steps, i + 1); });
 }

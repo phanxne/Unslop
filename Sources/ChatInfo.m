@@ -367,7 +367,7 @@ static void installTableDump(void) {
             for (NSDictionary *sec in UChatInfoSections(vc)) {
                 [lines addObject:[NSString stringWithFormat:@"# section %@", sec[@"title"]]];
                 for (NSDictionary *r in sec[@"rows"]) {
-                    if (n++ > 12) break;
+                    if (n++ > 60) break;
                     NSMutableArray *t = [NSMutableArray array];
                     for (NSDictionary *x in r[@"texts"]) [t addObject:[NSString stringWithFormat:@"'%@'#%@", x[@"text"], x[@"color"]]];
                     NSMutableArray *swipes = [NSMutableArray array];

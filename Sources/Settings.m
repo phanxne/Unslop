@@ -74,7 +74,8 @@ static NSArray<USection *> *rootSections(void) {
             tog(@"Native look", @"System fonts, icons, bars and buttons", @"theme.native"),
             tog(@"Native chat", @"Messages bubbles, glass message field, + menu", @"theme.chat"),
             tog(@"Native chat info", @"Chat info as a Contacts card", @"theme.chatinfo"),
-            tog(@"Native calls", @"Calls as the Phone app's recents", @"theme.calls")]),
+            tog(@"Native calls", @"Calls as the Phone app's recents", @"theme.calls"),
+            tog(@"Native settings tab", @"More as a Settings tab", @"theme.more")]),
         sec(nil, kApplyNote, @[
             act(@"Accent color", @"accent"),
             act(@"Switch color", @"switch"),

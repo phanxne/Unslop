@@ -121,6 +121,15 @@ UIViewController *UCallsRecentsController(UIViewController *calls);
 UIImage *UCallsAvatar(UIViewController *calls, NSInteger section, NSInteger row);
 void UCallsDev(NSString *command);   // for -unslop.devscript
 void UInstallDevScript(void);
+BOOL UHideMoreCell(UITableViewCell *c);   // a More row Unslop hides
+void UInstallMore(void);   // Native settings tab: More as the Settings app
+// For MoreUI.swift: Viber's More rows and profile, and their actions.
+NSArray *UMoreSections(UIViewController *more);   // [[{title, subtitle, value, icon, section, row}]]
+NSDictionary *UMoreProfile(UIViewController *more);   // {name, detail, avatar}
+void UMoreSelect(UIViewController *more, NSInteger section, NSInteger row);
+void UMoreOpenProfile(UIViewController *more);
+void UMoreQR(UIViewController *more);
+void UMoreDev(NSString *command);
 BOOL UIsAccentColor(UIColor *c);   // the accent or Viber's purple   // Native look: one switch color, monochrome bar glyphs and text
 NSString *UAccentNameFor(NSString *accentID);
 UIColor *UMapBubbleColor(UIColor *c);   // exposed for tests

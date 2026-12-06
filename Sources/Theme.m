@@ -567,6 +567,6 @@ void UInstallTheme(void) {
     if (UPref(@"theme.chat")) hookChat();
     NSString *accent = UAccentID();
     if (![accent isEqual:@"viber"]) { setAccentTarget(accent); hookWindowTint(); }
-    if (UPref(@"theme.native")) { UInstallNativeButtons(); UInstallMonochrome(); UInstallChatInfo(); UInstallCalls(); }   // after the accent hooks, so its bar images come first
+    if (UPref(@"theme.native")) { UInstallNativeButtons(); UInstallMonochrome(); UInstallChatInfo(); UInstallCalls(); UInstallMore(); }   // after the accent hooks, so its bar images come first
     ULOG(@"theme installed (native=%d accent=%@)", UPref(@"theme.native"), [accent hasPrefix:@"#"] ? @"custom" : accent);
 }
