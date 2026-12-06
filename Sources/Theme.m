@@ -51,6 +51,65 @@ static void minimizeTabBar(void) {
     }
 }
 
+// The system finds a screen's list for the tab bar and the scroll edge effect by itself only
+// when the list is the screen's own scroll view. Viber nests its lists (Calls, More, chat
+// info) in container views and child controllers, so each screen's main list is named
+// for it: the largest vertical scroll view that fills most of the screen.
+static BOOL onScreen(UIView *v) {
+    if (!v.window) return NO;
+    for (UIView *p = v; p; p = p.superview) if (p.hidden || p.alpha < 0.01) return NO;
+    return YES;
+}
+
+// The visible list: the scroll view under the middle of the screen that fills most of it.
+static UIScrollView *mainList(UIView *root) {
+    CGRect b = root.bounds;
+    CGFloat need = b.size.width * b.size.height * 0.5;
+    for (NSNumber *y in @[@0.6, @0.45, @0.75]) {
+        UIView *hit = [root hitTest:CGPointMake(CGRectGetMidX(b), b.size.height * y.doubleValue) withEvent:nil];
+        for (UIView *v = hit; v && v != root.superview; v = v.superview) {
+            if (![v isKindOfClass:UIScrollView.class] || [v isKindOfClass:UITextView.class]) continue;
+            UIScrollView *sv = (UIScrollView *)v;
+            if (sv.scrollEnabled && sv.bounds.size.width >= b.size.width * 0.9 &&
+                sv.bounds.size.width * sv.bounds.size.height >= need) return sv;
+        }
+    }
+    return nil;
+}
+
+static void nameMainList(UIViewController *vc) {
+    if (@available(iOS 15, *)) {
+        if (!vc.isViewLoaded || !vc.view.window) return;
+        if ([vc isKindOfClass:UINavigationController.class] || [vc isKindOfClass:UITabBarController.class]) return;
+        if (![vc.parentViewController isKindOfClass:UINavigationController.class]) return;
+        UIScrollView *list = nil;
+        if ([vc.view isKindOfClass:UIScrollView.class]) list = (UIScrollView *)vc.view;
+        else {
+            UIScrollView *cur = [vc contentScrollViewForEdge:NSDirectionalRectEdgeTop];
+            list = cur && onScreen(cur) ? cur : mainList(vc.view);
+            if (list && list != cur) [vc setContentScrollView:list forEdge:NSDirectionalRectEdgeAll];
+        }
+    }
+}
+
+static void hookContentScrollViews(void) {
+    SEL s = @selector(viewDidAppear:);
+    Method m = class_getInstanceMethod(UIViewController.class, s);
+    void (*orig)(id, SEL, BOOL) = (void *)method_getImplementation(m);
+    method_setImplementation(m, imp_implementationWithBlock(^(UIViewController *vc, BOOL a) {
+        orig(vc, s, a);
+        nameMainList(vc);
+    }));
+    // Screens that swap lists in place (Calls: Contacts and Recent) are checked again on layout.
+    SEL l = @selector(viewDidLayoutSubviews);
+    Method ml = class_getInstanceMethod(UIViewController.class, l);
+    void (*origL)(id, SEL) = (void *)method_getImplementation(ml);
+    method_setImplementation(ml, imp_implementationWithBlock(^(UIViewController *vc) {
+        origL(vc, l);
+        if (vc.view.window) nameMainList(vc);
+    }));
+}
+
 #pragma mark - Accent color
 
 // Inside a color initializer that already recolored, inner initializers (colorWithRed calls
@@ -504,10 +563,10 @@ static void hookChat(void) {
 }
 
 void UInstallTheme(void) {
-    if (UPref(@"theme.native")) { applyBars(); minimizeTabBar(); hookChatList(); UInstallNativeAssets(); UInstallNativeLists(); UInstallFolderMenu(); UInstallMessagesRows(); }
+    if (UPref(@"theme.native")) { applyBars(); minimizeTabBar(); hookContentScrollViews(); hookChatList(); UInstallNativeAssets(); UInstallNativeLists(); UInstallFolderMenu(); UInstallMessagesRows(); }
     if (UPref(@"theme.chat")) hookChat();
     NSString *accent = UAccentID();
     if (![accent isEqual:@"viber"]) { setAccentTarget(accent); hookWindowTint(); }
-    if (UPref(@"theme.native")) UInstallNativeButtons();   // after the accent hooks, so its bar images come first
+    if (UPref(@"theme.native")) { UInstallNativeButtons(); UInstallMonochrome(); }   // after the accent hooks, so its bar images come first
     ULOG(@"theme installed (native=%d accent=%@)", UPref(@"theme.native"), [accent hasPrefix:@"#"] ? @"custom" : accent);
 }

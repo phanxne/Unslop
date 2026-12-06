@@ -55,6 +55,16 @@ private final class Store: ObservableObject {
         UPrefSetString("theme.accent", id)
     }
 
+    var switchID: String { USwitchID() ?? "green" }
+
+    func setSwitch(_ id: String) {
+        objectWillChange.send()
+        UPrefSetString("theme.switch", id)
+    }
+
+    /// Name of a switch color choice for the row's value.
+    var switchName: String { switchID == "accent" ? "Accent Color" : (UAccentNameFor(switchID) ?? "") }
+
     /// The screen on top, to present system sheets that SwiftUI has no view for.
     var top: UIViewController? {
         var v = host?.view.window?.rootViewController
@@ -167,6 +177,7 @@ private struct Page: View {
                 Text(r.title)
                 if let d = r.detail { Text(d) }
             }
+            .tint(Color(uiColor: USwitchColor()))
         } else if let v = r.value {
             LabeledContent(r.title, value: v)
         } else if let a = r.action {
@@ -189,6 +200,12 @@ private struct Page: View {
                 AccentPage().environmentObject(store)
             } label: {
                 LabeledContent(r.title, value: UAccentNameFor(store.accentID) ?? "")
+            }
+        case "switch":
+            NavigationLink {
+                SwitchColorPage().environmentObject(store)
+            } label: {
+                LabeledContent(r.title, value: store.switchName)
             }
         case "appicon":
             NavigationLink(r.title.replacingOccurrences(of: "…", with: "")) {
@@ -309,6 +326,71 @@ private struct AccentPage: View {
                 }
                 Spacer()
                 if store.accentID == p.id {
+                    Image(systemName: "checkmark").foregroundStyle(.tint).fontWeight(.semibold)
+                }
+            }
+        }
+    }
+}
+
+/// One color for every switch: system green as in iOS, the accent, a system color or a custom one.
+private struct SwitchColorPage: View {
+    @EnvironmentObject private var store: Store
+    private let presets = UAccentPresets().compactMap { p -> (id: String, name: String, color: UIColor)? in
+        guard p.count == 3, let id = p[0] as? String, let name = p[1] as? String, let c = p[2] as? UIColor else { return nil }
+        return id == "viber" ? nil : (id, name, c)
+    }
+
+    private var custom: Binding<Color> {
+        Binding(get: { Color(uiColor: USwitchColor()) },
+                set: { color in if let hex = hexOf(UIColor(color)) { store.setSwitch(hex) } })
+    }
+
+    var body: some View {
+        List {
+            Section {
+                choice("accent", "Accent Color", UAccentColorFor(store.accentID))
+            } footer: {
+                Text("Switches follow the accent color.")
+            }
+            Section("System Colors") {
+                ForEach(presets, id: \.id) { choice($0.id, $0.name, $0.color) }
+            }
+            Section {
+                ColorPicker(selection: custom, supportsOpacity: false) {
+                    HStack {
+                        Text("Custom")
+                        if store.switchID.hasPrefix("#") {
+                            Spacer()
+                            Image(systemName: "checkmark").foregroundStyle(.tint).fontWeight(.semibold)
+                        }
+                    }
+                }
+            } footer: {
+                Text("Every switch in Viber and Unslop takes this color. Green is the iOS default. Applies the next time Viber launches.")
+            }
+            Section("Preview") {
+                Toggle("Example", isOn: .constant(true)).tint(Color(uiColor: USwitchColor()))
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("Switch Color")
+        .navigationBarTitleDisplayMode(.inline)
+        .selectionHaptic(store.switchID)
+    }
+
+    private func choice(_ id: String, _ name: String, _ color: UIColor) -> some View {
+        Button {
+            store.setSwitch(id)
+        } label: {
+            HStack {
+                Label {
+                    Text(name).foregroundStyle(Color.primary)
+                } icon: {
+                    Image(systemName: "circle.fill").foregroundStyle(Color(uiColor: color))
+                }
+                Spacer()
+                if store.switchID == id {
                     Image(systemName: "checkmark").foregroundStyle(.tint).fontWeight(.semibold)
                 }
             }

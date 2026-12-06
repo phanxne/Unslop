@@ -81,7 +81,13 @@ static void adopt(UITableView *tv) {
     tv.backgroundView = nil;
     tv.separatorColor = UIColor.separatorColor;
     tv.separatorInset = UIEdgeInsetsMake(0, 20, 0, 0);
+    // Viber gives the first group no header, so it sits right under the bar; Settings
+    // leaves a gap above the first group.
     [tv reloadData];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (tv.tableHeaderView || tv.numberOfSections == 0 || [tv rectForHeaderInSection:0].size.height >= 18) return;
+        tv.tableHeaderView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, tv.bounds.size.width, 20)];
+    });
 }
 
 static void adoptTables(UIView *v, int depth) {

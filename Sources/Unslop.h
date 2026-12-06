@@ -90,10 +90,15 @@ void UInstallNativeAssets(void);   // SF fonts and SF Symbols (Native.m), part o
 NSDictionary<NSString *, NSString *> *USymbolTable(void);   // the bulk of the icon map (Symbols.m)
 NSString *UImageSourceName(UIImage *img);   // the Viber icon a Native look image replaced, or nil
 UIImage *UPlainSymbolFor(UIImage *img);    // that icon's system symbol, unsized (bar buttons), or nil
+UIFont *UScaledFont(UIFont *f);   // Native look: a fixed-size font scaled with Dynamic Type
 UIImage *UTileImage(NSString *spec, CGFloat side);   // "symbol@color": an iOS Settings icon tile
 // Accent color: "viber" (unchanged), a preset ID ("blue", "indigo", ...) or "#RRGGBB".
 NSString *UAccentID(void);
 NSArray<NSArray *> *UAccentPresets(void);   // @[id, name, UIColor], Viber first
 UIColor *UAccentColorFor(NSString *accentID);
+NSString *USwitchID(void);    // Appearance > Switch color: "green" by default, "accent", a preset or "#RRGGBB"
+UIColor *USwitchColor(void);
+void UInstallMonochrome(void);
+BOOL UIsAccentColor(UIColor *c);   // the accent or Viber's purple   // Native look: one switch color, monochrome bar glyphs and text
 NSString *UAccentNameFor(NSString *accentID);
 UIColor *UMapBubbleColor(UIColor *c);   // exposed for tests

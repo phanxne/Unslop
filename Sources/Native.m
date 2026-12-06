@@ -9,6 +9,7 @@
 // light and dark colors stay as they were. Names with no match are left as they are.
 #import "Unslop.h"
 #import <objc/runtime.h>
+#import <dlfcn.h>
 
 #pragma mark - fonts
 
@@ -38,9 +39,134 @@ static UIFont *systemFontFor(NSString *name, CGFloat size) {
     if ([l containsString:@"italic"] || [l containsString:@"oblique"]) {
         UIFontDescriptor *d = [f.fontDescriptor fontDescriptorWithSymbolicTraits:
                                f.fontDescriptor.symbolicTraits | UIFontDescriptorTraitItalic];
-        if (d) f = [UIFont fontWithDescriptor:d size:size];
+        if (d) f = UScaledFont([UIFont fontWithDescriptor:d size:size]);
     }
     return f;
+}
+
+#pragma mark - Dynamic Type
+
+// Viber sets every font at a fixed size. Each size is matched to the nearest system text
+// style at the default text size, and scaled the way that style scales, so text follows
+// the Text Size setting like Apple's apps. The size category is cached on the main thread,
+// since fonts are also made on background threads.
+static UITraitCollection *gSizeTraits;
+
+static UIFontTextStyle styleFor(CGFloat size) {
+    if (size >= 31) return UIFontTextStyleLargeTitle;
+    if (size >= 25) return UIFontTextStyleTitle1;
+    if (size >= 21) return UIFontTextStyleTitle2;
+    if (size >= 18.5) return UIFontTextStyleTitle3;
+    if (size >= 16.5) return UIFontTextStyleBody;
+    if (size >= 15.5) return UIFontTextStyleCallout;
+    if (size >= 14) return UIFontTextStyleSubheadline;
+    if (size >= 12.5) return UIFontTextStyleFootnote;
+    if (size >= 11.5) return UIFontTextStyleCaption1;
+    return UIFontTextStyleCaption2;
+}
+
+static const void *kUnscaledKey = &kUnscaledKey;
+
+UIFont *UScaledFont(UIFont *f) {
+    UITraitCollection *t = gSizeTraits;
+    if (!f || !t || objc_getAssociatedObject(f, kUnscaledKey)) return f;
+    UIFont *out = f;
+    @try {
+        out = [[UIFontMetrics metricsForTextStyle:styleFor(f.pointSize)] scaledFontForFont:f compatibleWithTraitCollection:t];
+    } @catch (NSException *e) {
+        return f;   // a font UIKit had already scaled
+    }
+    if (out != f) objc_setAssociatedObject(out, kUnscaledKey, f, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return out;
+}
+
+// Viber scales some fonts with UIFontMetrics itself, and UIKit throws when a scaled font is
+// scaled again: Viber's own scaling gets the font as Viber made it.
+static void hookFontMetrics(void) {
+    SEL s = @selector(scaledFontForFont:maximumPointSize:compatibleWithTraitCollection:);
+    Method m = class_getInstanceMethod(UIFontMetrics.class, s);
+    if (!m) return;
+    UIFont *(*orig)(id, SEL, UIFont *, CGFloat, UITraitCollection *) = (void *)method_getImplementation(m);
+    method_setImplementation(m, imp_implementationWithBlock(^UIFont *(id me, UIFont *f, CGFloat max, UITraitCollection *t) {
+        UIFont *raw = f ? objc_getAssociatedObject(f, kUnscaledKey) : nil;
+        @try {
+            return orig(me, s, raw ?: f, max, t);
+        } @catch (NSException *e) {
+            return f;
+        }
+    }));
+    // The shorter forms may not go through the full one.
+    SEL s1 = @selector(scaledFontForFont:);
+    Method m1 = class_getInstanceMethod(UIFontMetrics.class, s1);
+    UIFont *(*o1)(id, SEL, UIFont *) = (void *)method_getImplementation(m1);
+    method_setImplementation(m1, imp_implementationWithBlock(^UIFont *(id me, UIFont *f) {
+        UIFont *raw = f ? objc_getAssociatedObject(f, kUnscaledKey) : nil;
+        @try { return o1(me, s1, raw ?: f); } @catch (NSException *e) { return f; }
+    }));
+    SEL s2 = @selector(scaledFontForFont:maximumPointSize:);
+    Method m2 = class_getInstanceMethod(UIFontMetrics.class, s2);
+    UIFont *(*o2)(id, SEL, UIFont *, CGFloat) = (void *)method_getImplementation(m2);
+    method_setImplementation(m2, imp_implementationWithBlock(^UIFont *(id me, UIFont *f, CGFloat max) {
+        UIFont *raw = f ? objc_getAssociatedObject(f, kUnscaledKey) : nil;
+        @try { return o2(me, s2, raw ?: f, max); } @catch (NSException *e) { return f; }
+    }));
+    SEL s3 = @selector(scaledFontForFont:compatibleWithTraitCollection:);
+    Method m3 = class_getInstanceMethod(UIFontMetrics.class, s3);
+    UIFont *(*o3)(id, SEL, UIFont *, UITraitCollection *) = (void *)method_getImplementation(m3);
+    method_setImplementation(m3, imp_implementationWithBlock(^UIFont *(id me, UIFont *f, UITraitCollection *t) {
+        UIFont *raw = f ? objc_getAssociatedObject(f, kUnscaledKey) : nil;
+        @try { return o3(me, s3, raw ?: f, t); } @catch (NSException *e) { return f; }
+    }));
+}
+
+static void trackSizeCategory(void) {
+    void (^update)(void) = ^{
+        gSizeTraits = [UITraitCollection traitCollectionWithPreferredContentSizeCategory:UIApplication.sharedApplication.preferredContentSizeCategory];
+    };
+    if (NSThread.isMainThread) update(); else dispatch_sync(dispatch_get_main_queue(), update);
+    [NSNotificationCenter.defaultCenter addObserverForName:UIContentSizeCategoryDidChangeNotification object:nil
+                                                     queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) { update(); }];
+}
+
+// Called from code inside the app bundle (Viber's frameworks and Unslop), not from the
+// system's own frameworks, which size their fonts themselves.
+static BOOL fromApp(void *ret) {
+    static const char *marker;   // "/Viber.app/": bundle paths can start with /var or /private/var
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSString *m = [NSString stringWithFormat:@"/%@/", NSBundle.mainBundle.bundlePath.lastPathComponent];
+        marker = strdup(m.fileSystemRepresentation);
+    });
+    Dl_info info;
+    return dladdr(ret, &info) && info.dli_fname && strstr(info.dli_fname, marker);
+}
+
+static void hookSystemFonts(void) {
+    Class meta = object_getClass(UIFont.class);
+    SEL sw = @selector(systemFontOfSize:weight:);
+    Method mw = class_getInstanceMethod(meta, sw);
+    UIFont *(*ow)(id, SEL, CGFloat, UIFontWeight) = (void *)method_getImplementation(mw);
+    method_setImplementation(mw, imp_implementationWithBlock(^UIFont *(id cls, CGFloat size, UIFontWeight w) {
+        UIFont *f = ow(cls, sw, size, w);
+        return fromApp(__builtin_return_address(0)) ? UScaledFont(f) : f;
+    }));
+    for (NSString *name in @[@"systemFontOfSize:", @"boldSystemFontOfSize:", @"italicSystemFontOfSize:"]) {
+        SEL s = NSSelectorFromString(name);
+        Method m = class_getInstanceMethod(meta, s);
+        if (!m) continue;
+        UIFont *(*o)(id, SEL, CGFloat) = (void *)method_getImplementation(m);
+        method_setImplementation(m, imp_implementationWithBlock(^UIFont *(id cls, CGFloat size) {
+            UIFont *f = o(cls, s, size);
+            return fromApp(__builtin_return_address(0)) ? UScaledFont(f) : f;
+        }));
+    }
+    SEL sm = @selector(monospacedSystemFontOfSize:weight:);
+    Method mm = class_getInstanceMethod(meta, sm);
+    UIFont *(*om)(id, SEL, CGFloat, UIFontWeight) = (void *)method_getImplementation(mm);
+    method_setImplementation(mm, imp_implementationWithBlock(^UIFont *(id cls, CGFloat size, UIFontWeight w) {
+        UIFont *f = om(cls, sm, size, w);
+        return fromApp(__builtin_return_address(0)) ? UScaledFont(f) : f;
+    }));
 }
 
 static void hookFonts(void) {
@@ -432,7 +558,10 @@ static UIImage *symbolImage(NSString *spec, UIImage *orig) {
         }
         [g drawInRect:CGRectMake((box.width - d.width) / 2, (box.height - d.height) / 2, d.width, d.height)];
     }];
-    UIImage *res = [out imageWithRenderingMode:tmpl ? UIImageRenderingModeAlwaysTemplate : orig.renderingMode];
+    // Strict monochrome: a plain glyph in the accent takes the tint of where it is shown
+    // (the label color on bars) instead of keeping the accent.
+    BOOL accentGlyph = !look.backed && UPref(@"theme.native") && UIsAccentColor(look.glyph);
+    UIImage *res = [out imageWithRenderingMode:tmpl || accentGlyph ? UIImageRenderingModeAlwaysTemplate : orig.renderingMode];
     if (look.backed) objc_setAssociatedObject(res, &kBackedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return res;
 }
@@ -543,6 +672,9 @@ static void hookImages(void) {
 
 void UInstallNativeAssets(void) {
     gIconLog = [NSUserDefaults.standardUserDefaults boolForKey:@"unslop.iconlog"];
+    trackSizeCategory();
+    hookFontMetrics();
+    hookSystemFonts();
     hookFonts();
     hookImages();
     ULOG(@"native fonts and icons hooked (%lu symbols)", (unsigned long)SymbolMap().count);

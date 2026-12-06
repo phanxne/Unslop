@@ -75,6 +75,7 @@ static NSArray<USection *> *rootSections(void) {
             tog(@"Native chat", @"Messages bubbles, glass message field, + menu", @"theme.chat")]),
         sec(nil, kApplyNote, @[
             act(@"Accent color", @"accent"),
+            act(@"Switch color", @"switch"),
             act(@"App icon…", @"appicon")])];
     NSArray *backup = @[
         sec(@"Chats", @"A re-signed Viber cannot use Viber's iCloud backup. Save a backup file to Files, iCloud Drive or AirDrop, and restore it after a reinstall. Restore works on the same phone and Apple ID.", @[

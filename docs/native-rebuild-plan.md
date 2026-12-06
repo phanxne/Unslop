@@ -46,6 +46,16 @@ Viber's data. Restyling Viber's views is not enough.
 Item 5 of the review (small unlabeled chat info buttons) is fixed by phase 1 instead of on
 Viber's view.
 
+*Done (2026-12-06):* forward shortcut and empty reaction hearts hidden, banner-only glass;
+Switch color; label-colored back chevrons (Viber's back picture dropped), bar glyphs, plain
+icons and non-control accent text; badge as a number or nothing; Dynamic Type through
+`UIFontMetrics` for every fixed size from the app's own code (Viber already scales some fonts
+itself, so those are passed through unscaled first, or UIKit throws); each screen's main list
+named as its content scroll view, so the tab bar minimizes and expands on Calls and More too;
+a gap above Viber's first group when it has no header. Findings: the minimized tab bar was not
+stuck on Chats (it expands on scrolling up and on selecting a tab), and Chats already had the
+soft top edge effect.
+
 ## Phase 1: Chat info as a Contacts card
 
 Large photo (or monogram) and name, a row of labeled action buttons (message, call, video,

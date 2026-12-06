@@ -3,8 +3,8 @@
 //
 // - The Chats camera button is the system camera symbol in its glass bar button, instead of
 //   Viber's camera animation.
-// - Viber's pill and round buttons (banner and in-chat actions, confirm buttons, the forward
-//   shortcut beside media) sit on Liquid Glass. Viber's fill, border or blur behind the title
+// - Viber's pill and round buttons on banners sit on Liquid Glass; buttons inside messages
+//   are content and get none (Native chat hides the forward and empty reaction shortcuts). Viber's fill, border or blur behind the title
 //   goes; a button filled with a strong color keeps that color as the glass tint, as a
 //   prominent glass button does, and the rest are clear glass.
 // Viber still lays out and runs every button; only what is drawn behind the title changes.
@@ -195,8 +195,8 @@ static void nativeCamera(UIView *v) {
 #pragma mark - the chat's back button
 
 // Viber's chat back button is its own glass button with a chevron picture as its
-// background; it becomes the system chevron at the size bar buttons use, in the tint
-// color as the system back buttons on other screens. Its title (the unread count) is kept.
+// background; it becomes the system chevron at the size bar buttons use, in the label
+// color as on glass bar buttons. Its title (the unread count) is kept.
 static void nativeBack(UIViewController *chat) {
     SEL get = NSSelectorFromString(@"backButton");
     if (![chat respondsToSelector:get]) return;
@@ -208,9 +208,8 @@ static void nativeBack(UIViewController *chat) {
         UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightSemibold];
         chevron = [UIImage systemImageNamed:@"chevron.backward" withConfiguration:cfg];
     });
-    // Viber gives the button a white tint of its own; the system back buttons use the accent.
     // Viber resets the button's foreground color, so the color is part of the image.
-    UIColor *accent = UAccentColorFor(UAccentID());
+    UIColor *accent = UIColor.labelColor;
     static UIImage *tinted;
     static UIColor *tintedWith;
     if (!tinted || ![tintedWith isEqual:accent]) {
@@ -238,28 +237,52 @@ void UInstallNativeButtons(void) {
     after(cam, @selector(layoutSubviews), ^(UIView *v) { nativeCamera(v); });
     after(cam, @selector(didMoveToWindow), ^(UIView *v) { if (v.window) nativeCamera(v); });
 
-    // The forward shortcut beside media: a white arrow on a gray disc, which on clear glass
-    // takes the label color as system glass buttons do.
-    Class fwd = NSClassFromString(@"ViberChatUI.MessageViewForwardIcon");
-    after(fwd, @selector(layoutSubviews), ^(UIView *v) {
-        glassify(v);
-        for (UIView *s in v.subviews) {
-            if (![s isKindOfClass:UIImageView.class]) continue;
-            UIImageView *iv = (UIImageView *)s;
-            if (iv.image && iv.image.renderingMode != UIImageRenderingModeAlwaysTemplate)
-                iv.image = [iv.image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
-            if (![iv.tintColor isEqual:UIColor.labelColor]) iv.tintColor = UIColor.labelColor;
+    // The forward and reaction shortcuts beside media are part of the message, so they get
+    // no glass (Liquid Glass belongs to the controls layer). Messages has neither: forwarding
+    // and reacting stay in the message menu.
+    if (UPref(@"theme.chat")) {
+        for (NSString *name in @[@"ViberChatUI.MessageViewForwardIcon", @"ViberChatUI.MessageViewSideActionButton"]) {
+            Class c = NSClassFromString(name);
+            if (!c) continue;
+            after(c, @selector(layoutSubviews), ^(UIView *v) {
+                if (!v.hidden) v.hidden = YES;
+                v.userInteractionEnabled = NO;
+            });
+            n++;
         }
-    });
-    if (fwd) n++;
-    for (NSString *name in @[@"ViberChatUI.MessageViewSideActionButton",
-                             @"ViberChatUI.ConfirmButton",
-                             @"_TtC11ViberChatUIP33_BA0410E801CB3FC69CDCCB7789B7308310PillButton",
-                             @"ViberMessageReminders.ConfirmButton",
+    }
+    // The "add reaction" heart Viber puts beside messages: Messages has none (reactions are
+    // added from the message menu). A capsule holding only that heart goes; one with
+    // reactions keeps them and loses the empty heart.
+    if (UPref(@"theme.chat")) {
+        Class rc = NSClassFromString(@"ViberChatUI.ReactionsCapsuleViewLegacy");
+        after(rc, @selector(layoutSubviews), ^(UIView *v) {
+            NSMutableArray<UIView *> *q = [NSMutableArray arrayWithArray:v.subviews];
+            UIImageView *empty = nil;
+            BOOL other = NO;
+            for (NSUInteger i = 0; i < q.count && i < 60; i++) {
+                UIView *s = q[i];
+                [q addObjectsFromArray:s.subviews];
+                if (s.hidden || s.alpha < 0.01) continue;
+                if ([s isKindOfClass:UIImageView.class] && ((UIImageView *)s).image) {
+                    if ([UImageSourceName(((UIImageView *)s).image) isEqual:@"emptyReactionInCapsule"]) empty = (UIImageView *)s;
+                    else other = YES;
+                } else if ([s isKindOfClass:UILabel.class] && ((UILabel *)s).text.length) other = YES;
+            }
+            if (!other) { if (v.alpha > 0) v.alpha = 0; v.userInteractionEnabled = NO; }
+            else {
+                if (v.alpha < 1) v.alpha = 1;
+                v.userInteractionEnabled = YES;
+                if (empty && empty.alpha > 0) empty.alpha = 0;
+            }
+        });
+        if (rc) n++;
+    }
+    // Viber's pill buttons on banners float above the content: they get glass. The buttons
+    // inside messages are content and are left as Viber draws them.
+    for (NSString *name in @[@"ViberMessageReminders.ConfirmButton",
                              @"ViberUIComponentsApp.BorderedButton",
                              @"ViberUIComponentsApp.AlertBannerButton",
-                             @"ViberUIComponentsApp.InChatActionButton",
-                             @"ViberUIComponentsApp.AIBubblePillButton",
                              @"VIBAlertBannerButton",
                              @"VIBRoundedButton"]) {
         Class c = NSClassFromString(name);
@@ -312,5 +335,5 @@ void UInstallNativeButtons(void) {
             nativeBack(vc);
         }));
     }
-    ULOG(@"buttons: camera symbol, chat back button and glass on %d button classes", n);
+    ULOG(@"buttons: camera symbol, chat back button, %d button classes", n);
 }
