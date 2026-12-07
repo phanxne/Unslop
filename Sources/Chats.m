@@ -187,6 +187,8 @@ void UChatsLoadMore(UIViewController *vc) {
     if ([tv.delegate respondsToSelector:@selector(scrollViewDidScroll:)]) [tv.delegate scrollViewDidScroll:tv];
 }
 
+NSString *UDevOpenedChat;   // the chat a dev script opened last
+
 #pragma mark - search tab
 
 // Search as the iOS 26 search tab (a separate button at the end of the tab bar that turns
@@ -488,7 +490,7 @@ void UChatsDev(NSString *cmd) {
         NSString *want = [cmd substringFromIndex:5];
         for (NSInteger i = 0, n = UChatsCount(vc); i < n; i++) {
             NSDictionary *r = UChatsRow(vc, i);
-            if ([r[@"name"] isEqual:want]) { UChatsOpen(vc, [r[@"section"] integerValue], [r[@"row"] integerValue]); return; }
+            if ([r[@"name"] isEqual:want]) { UDevOpenedChat = want; UChatsOpen(vc, [r[@"section"] integerValue], [r[@"row"] integerValue]); return; }
         }
         UDevLog(@"chats dev: no such chat");
     } else if ([cmd isEqual:@"actions"]) {   // lists the first row's swipe and menu actions without running them

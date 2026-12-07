@@ -124,6 +124,15 @@ Every type in the + menu (Camera, Photos, Files, Location, Contact, Poll, Sticke
 bots and the rest of Viber's drawer). Stickers and GIFs open in a native sheet with detents.
 Viber's drawer and the emoji and gallery buttons in the field go.
 
+*In progress (2026-12-07):* `Attach.m` builds the + menu from system pickers (Camera,
+Photos), Viber's own Files, Location and Contact, and the rest of Viber's drawer for the
+chat. The drawer (`PlusMenuInputViewImpl`) is made ahead through the chat's input field
+factory, laid out off screen and read for its item titles; a menu item selects the drawer
+cell as a tap does. Stickers asks Viber for its sticker panel and catches
+`openCustomInputWithInputView:` to show the panel in a sheet with medium and large detents
+instead of the keyboard's place. Left: Poll and the other group items checked on the
+device, and a native look for Viber's Apps panel.
+
 ## Phase 6: Conversation
 
 A SwiftUI transcript fed by Viber's message model, one view per message type: text, links

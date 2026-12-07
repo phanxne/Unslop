@@ -125,6 +125,7 @@ static void run(NSArray<NSString *> *steps, NSUInteger i) {
     else if ([op isEqual:@"more"]) UMoreDev(arg);
     else if ([op isEqual:@"row"]) openRow(arg);
     else if ([op isEqual:@"chats"]) UChatsDev(arg);
+    else if ([op isEqual:@"attach"]) UAttachDev(arg);
     else if ([op isEqual:@"toggle"]) toggleRow(arg, YES);
     else if ([op isEqual:@"state"]) toggleRow(arg, NO);
     else if ([op isEqual:@"footlink"]) {
@@ -135,9 +136,9 @@ static void run(NSArray<NSString *> *steps, NSUInteger i) {
         UIAlertAction *hit = nil; UIViewController *shown = nil;
         for (UIScene *sc in UIApplication.sharedApplication.connectedScenes) if ([sc isKindOfClass:UIWindowScene.class])
             for (UIWindow *w in ((UIWindowScene *)sc).windows) {
-                UIViewController *p = w.rootViewController.presentedViewController;
-                if ([p isKindOfClass:UIAlertController.class])
-                    for (UIAlertAction *a in ((UIAlertController *)p).actions) if ([a.title isEqual:arg]) { hit = a; shown = p; }
+                for (UIViewController *p = w.rootViewController.presentedViewController; p; p = p.presentedViewController)
+                    if ([p isKindOfClass:UIAlertController.class])
+                        for (UIAlertAction *a in ((UIAlertController *)p).actions) if ([a.title isEqual:arg]) { hit = a; shown = p; }
             }
         void (^h)(UIAlertAction *) = hit ? [hit valueForKey:@"handler"] : nil;
         if (hit) [shown dismissViewControllerAnimated:YES completion:^{ if (h) h(hit); }];

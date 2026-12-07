@@ -83,6 +83,8 @@ void UInstallMessagesRows(void);  // Native look: chat list rows laid out like M
 void UMessagesRowLayout(UITableViewCell *cell);
 void UInstallMessagesBubbles(void);  // Native chat: bubble corners and tails as in Messages
 void UInstallAttachMenu(void);       // Native chat: + menu with the system pickers
+void UAttachDev(NSString *cmd);
+extern NSString *UDevOpenedChat;
 void UInstallGlassInput(void);       // Native chat: glass message field and + button
 void UInstallChatChrome(void);       // Native chat: plain day headers, glass jump button
 void UInstallNativeButtons(void);   // Native look: system camera symbol, Viber's buttons on glass (Buttons.m)
