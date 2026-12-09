@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Messages (Keep deleted messages, Keep edit history, Keep disappearing messages).
+// Messages (Keep Deleted Messages, Keep Edit History, Keep Disappearing Messages).
 //
 // Everything here is local: the hooks sit where Viber applies an incoming change to its
 // own database, after the network library has already handled (and acknowledged) the
@@ -171,7 +171,7 @@ static NSArray *versionsFor(NSString *key) {
     @synchronized (storeLock()) { return gEdits[key]; }
 }
 
-#pragma mark - Keep deleted messages
+#pragma mark - Keep Deleted Messages
 
 // Tokens of delete events received from the network in the last few minutes.
 static NSMutableDictionary<NSNumber *, NSDate *> *gPending;
@@ -268,7 +268,7 @@ static int hookDeleted(void) {
     return n;
 }
 
-#pragma mark - Keep edit history
+#pragma mark - Keep Edit History
 
 static IMP oUpdateFrom, oUpdateContents, oMenu, oMenuPerform;
 static char kOurItem;
@@ -379,7 +379,7 @@ static int hookEdits(void) {
     return n;
 }
 
-#pragma mark - Keep disappearing messages
+#pragma mark - Keep Disappearing Messages
 
 // Viber deletes expired timed messages after fetching ViberMessage rows whose
 // timebombTimestamp is in the past. That fetch is narrowed to leave out incoming

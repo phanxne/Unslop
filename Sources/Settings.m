@@ -34,10 +34,10 @@ static NSString *const kApplyNote = @"Changes apply the next time Viber launches
 static NSArray<USection *> *rootSections(void) {
     NSArray *cleanUp = @[
         sec(@"Ads and Promos", nil, @[
-            tog(@"Remove ads", @"Chat list, inbox and in-view ads", @"ads"),
-            tog(@"Remove promos", @"Banners and upsell nags", @"promos"),
-            tog(@"Hide tips", @"First-use banners and tooltips", @"tips"),
-            tog(@"Skip profile prompt", @"Don't ask for profile details at launch", @"skipprofile")]),
+            tog(@"Remove Ads", @"Chat list, inbox and in-view ads", @"ads"),
+            tog(@"Remove Promos", @"Banners and upsell nags", @"promos"),
+            tog(@"Hide Tips", @"First-use banners and tooltips", @"tips"),
+            tog(@"Skip Profile Prompt", @"Don't ask for profile details at launch", @"skipprofile")]),
         sec(@"Viber Features", @"Hidden from tabs, menus, Settings and banners.", @[
             tog(@"Hide ChatGPT", @"Tab, chats, search and banners", @"hide.chatgpt"),
             tog(@"Hide Viber Dating", @"Tab, More row, heart button, banners", @"hide.dating"),
@@ -46,52 +46,53 @@ static NSArray<USection *> *rootSections(void) {
             tog(@"Hide Viber eSIM", @"More row", @"hide.esim"),
             tog(@"Hide Business Account", @"More row", @"hide.business")]),
         sec(@"Chats", kApplyNote, @[
-            tog(@"Hide call buttons", @"Voice and video call buttons in chats", @"hide.callbuttons"),
-            tog(@"Hide camera button", @"Camera button in the chat bar and Chats", @"hide.camerabutton"),
-            tog(@"Hide typing indicators", @"Incoming typing and recording", @"typing")])];
+            tog(@"Hide Call Buttons", @"Voice and video call buttons in chats", @"hide.callbuttons"),
+            tog(@"Hide Camera Button", @"Camera button in the chat bar and Chats", @"hide.camerabutton"),
+            tog(@"Hide Typing Indicators", @"Incoming typing and recording", @"typing")])];
     NSArray *confirm = @[
         sec(nil, [@"Ask before the action happens. " stringByAppendingString:kApplyNote], @[
-            tog(@"Confirm calls", nil, @"confirm.call"),
-            tog(@"Confirm video calls", nil, @"confirm.video"),
-            tog(@"Confirm sending messages", nil, @"confirm.send"),
-            tog(@"Confirm reactions", nil, @"confirm.react")])];
+            tog(@"Confirm Calls", nil, @"confirm.call"),
+            tog(@"Confirm Video Calls", nil, @"confirm.video"),
+            tog(@"Confirm Sending Messages", nil, @"confirm.send"),
+            tog(@"Confirm Reactions", nil, @"confirm.react")])];
     NSArray *privacy = @[
         sec(@"What Others See", @"Changes what your contacts see. Your own app still shows everything.", @[
-            tog(@"Allow screenshots", @"No screenshot notice in disappearing chats", @"priv.screenshots"),
-            tog(@"Don't send typing", @"Others don't see you typing", @"priv.typing"),
-            tog(@"Hide online status", @"Others don't see you online or your last seen", @"priv.online")]),
+            tog(@"Allow Screenshots", @"No screenshot notice in disappearing chats", @"priv.screenshots"),
+            tog(@"Don't Send Typing", @"Others don't see you typing", @"priv.typing"),
+            tog(@"Hide Online Status", @"Others don't see you online or your last seen", @"priv.online")]),
         sec(@"Seen", kApplyNote, @[
-            tog(@"Don't send seen", @"Read messages without seen receipts", @"priv.seen"),
-            tog(@"Send seen when I reply", @"Mark a chat seen when you send or react in it", @"priv.seen.onreply"),
-            act(@"Seen exceptions…", @"seenexceptions")])];
+            tog(@"Don't Send Seen", @"Read messages without seen receipts", @"priv.seen"),
+            tog(@"Send Seen When I Reply", @"Mark a chat seen when you send or react in it", @"priv.seen.onreply"),
+            act(@"Seen Exceptions…", @"seenexceptions")])];
     NSArray *messages = @[
         sec(nil, [@"Kept on this phone only. Nothing is sent. " stringByAppendingString:kApplyNote], @[
-            tog(@"Keep deleted messages", @"Messages others delete stay, marked as deleted", @"keep.deleted"),
-            tog(@"Keep edit history", @"See earlier versions of edited messages", @"keep.edits"),
-            tog(@"Keep disappearing messages", @"Timed messages stay on this phone", @"keep.disappearing")])];
+            tog(@"Keep Deleted Messages", @"Messages others delete stay, marked as deleted", @"keep.deleted"),
+            tog(@"Keep Edit History", @"See earlier versions of edited messages", @"keep.edits"),
+            tog(@"Keep Disappearing Messages", @"Timed messages stay on this phone", @"keep.disappearing")])];
     NSArray *appearance = @[
         sec(nil, @"System fonts, SF Symbols, system bars and colors, so Viber follows Light, Dark and the rest of iOS.", @[
-            tog(@"Native look", @"System fonts, icons, bars and buttons", @"theme.native"),
-            tog(@"Native chat", @"Messages bubbles, glass message field, + menu", @"theme.chat"),
-            tog(@"Native chat info", @"Chat info as a Contacts card", @"theme.chatinfo"),
-            tog(@"Native calls", @"Calls as the Phone app's recents", @"theme.calls"),
-            tog(@"Native settings tab", @"More as a Settings tab", @"theme.more"),
-            tog(@"Native settings pages", @"Viber's Settings pages as Settings app rows", @"theme.settingspages"),
-            tog(@"Native chat list", @"Chats as the Messages list", @"theme.chats")]),
+            tog(@"Native Look", @"System fonts, icons, bars and buttons", @"theme.native"),
+            tog(@"Native Chat", @"Messages bubbles, glass message field, + menu", @"theme.chat"),
+            tog(@"Native Chat Info", @"Chat info as a Contacts card", @"theme.chatinfo"),
+            tog(@"Native Calls", @"Calls as the Phone app's recents", @"theme.calls"),
+            tog(@"Native Settings Tab", @"More as a Settings tab", @"theme.more"),
+            tog(@"Native Settings Pages", @"Viber's Settings pages as Settings app rows", @"theme.settingspages"),
+            tog(@"Native Chat List", @"Chats as the Messages list", @"theme.chats"),
+            tog(@"Native Conversation", @"Messages drawn as the Messages transcript", @"theme.transcript")]),
         sec(nil, kApplyNote, @[
-            act(@"Accent color", @"accent"),
-            act(@"Switch color", @"switch"),
-            act(@"App icon…", @"appicon")])];
+            act(@"Accent Color", @"accent"),
+            act(@"Switch Color", @"switch"),
+            act(@"App Icon…", @"appicon")])];
     NSArray *backup = @[
         sec(@"Chats", @"A re-signed Viber cannot use Viber's iCloud backup. Save a backup file to Files, iCloud Drive or AirDrop, and restore it after a reinstall. Restore works on the same phone and Apple ID.", @[
-            act(@"Back up chats…", @"backup"),
-            act(@"Restore chats…", @"restore")]),
+            act(@"Back Up Chats…", @"backup"),
+            act(@"Restore Chats…", @"restore")]),
         sec(@"Unslop Settings", nil, @[
-            act(@"Export settings…", @"export"),
-            act(@"Import settings…", @"import")])];
+            act(@"Export Settings…", @"export"),
+            act(@"Import Settings…", @"import")])];
     return @[
         sec(nil, @"Off: Viber runs unchanged and only the Unslop row in Settings stays. Applies the next time Viber launches.", @[
-            tog(@"Unslop enabled", nil, @"enabled")]),
+            tog(@"Unslop Enabled", nil, @"enabled")]),
         sec(nil, nil, @[
             cat(@"Clean Up", @"sparkles", UIColor.systemOrangeColor, cleanUp),
             catAction(@"Tab Bar", @"dock.rectangle", UIColor.systemBlueColor, @"edittabs"),
@@ -105,7 +106,7 @@ static NSArray<USection *> *rootSections(void) {
             act(@"Quit Viber", @"quit")]),
         sec(@"About", nil, @[
             @{@"title": @"Version", @"value": @"1.0"},
-            act(@"Source code", @"source")]),
+            act(@"Source Code", @"source")]),
     ];
 }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native chat info: Viber's chat info screen as a Contacts card.
+// Native Chat Info: Viber's chat info screen as a Contacts card.
 //
 // A stock inset grouped list (UICollectionView list with system cells, disclosure
 // indicators and switches) under a SwiftUI card with the picture, the name and labeled
@@ -125,12 +125,7 @@ private struct CardHeader: View {
     let avatar: UIImage?
     let buttons: [CardButton]
     let tap: (String) -> Void
-
-    private var initials: String {
-        let parts = name.split(separator: " ").prefix(2)
-        let letters = parts.compactMap { $0.first.map(String.init) }.joined()
-        return letters.isEmpty ? "?" : letters.uppercased()
-    }
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         VStack(spacing: 12) {
@@ -139,17 +134,14 @@ private struct CardHeader: View {
                     if let avatar {
                         Image(uiImage: avatar).resizable().scaledToFill()
                     } else {
-                        ZStack {
-                            Circle().fill(Color(uiColor: .systemGray))
-                            Text(initials).font(.largeTitle.weight(.medium)).foregroundStyle(.white)
-                        }
+                        Monogram(name: name)
                     }
                 }
                 .frame(width: 100, height: 100)
                 .clipShape(Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Photo")
+            .accessibilityLabel(name.isEmpty ? "Photo" : "\(name), Photo")
 
             VStack(spacing: 4) {
                 Text(name).font(.title.weight(.semibold)).multilineTextAlignment(.center)
@@ -158,26 +150,41 @@ private struct CardHeader: View {
                 }
             }
             .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
 
             if !buttons.isEmpty {
-                HStack(spacing: 8) {
+                // One row as in Contacts; two columns at accessibility sizes so labels fit.
+                let cols = size.isAccessibilitySize ? min(2, buttons.count) : buttons.count
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: max(cols, 1)), spacing: 8) {
                     ForEach(buttons) { b in
                         Button { tap(b.id) } label: {
                             VStack(spacing: 4) {
-                                Image(systemName: b.symbol).font(.title3)
-                                Text(b.title).font(.caption).lineLimit(1).minimumScaleFactor(0.8)
+                                Image(systemName: b.symbol).font(.title3).accessibilityHidden(true)
+                                Text(b.title).font(.caption).lineLimit(2).multilineTextAlignment(.center)
                             }
                             .frame(maxWidth: .infinity, minHeight: 48)
+                            .padding(.vertical, 7)
+                            .padding(.horizontal, 8)
                         }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.roundedRectangle(radius: 12))
-                        .tint(.primary)
+                        .buttonStyle(TileStyle())
+                        .accessibilityLabel(b.title)
                     }
                 }
             }
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 4)
+    }
+}
+
+// Contacts' buttons under the name: the color of the list's rows, dimmed while pressed.
+private struct TileStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.primary)
+            .background(Color(configuration.isPressed ? .systemGray4 : .secondarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(Rectangle())
     }
 }
 
@@ -195,7 +202,9 @@ private struct MediaStrip: View {
                 ForEach(0..<(4 - pictures.count), id: \.self) { _ in Color.clear.aspectRatio(1, contentMode: .fit) }
             }
         }
-        .accessibilityLabel("Shared media")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(pictures.isEmpty ? "Shared media" : "Shared media, \(pictures.count) shown")
+        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -214,7 +223,7 @@ private final class ChatInfoCard: UIViewController, UICollectionViewDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        var layoutConfig = UICollectionViewCompositionalLayoutConfiguration()
+        let layoutConfig = UICollectionViewCompositionalLayoutConfiguration()
         layoutConfig.interSectionSpacing = 0
         let layout = UICollectionViewCompositionalLayout(sectionProvider: { [weak self] index, env in
             var cfg = UICollectionLayoutListConfiguration(appearance: .insetGrouped)
@@ -343,7 +352,7 @@ private final class ChatInfoCard: UIViewController, UICollectionViewDelegate {
         case .action:
             var c = UIListContentConfiguration.cell()
             c.text = r.title
-            c.textProperties.color = r.destructive ? .systemRed : UAccentColorFor(UAccentID() ?? "viber")
+            c.textProperties.color = r.destructive ? .systemRed : UAccentTextColor()
             cell.contentConfiguration = c
         case .info:
             var c = UIListContentConfiguration.subtitleCell()
@@ -360,7 +369,7 @@ private final class ChatInfoCard: UIViewController, UICollectionViewDelegate {
             c.text = r.title
             c.secondaryText = r.value
             c.secondaryTextProperties.color = .secondaryLabel
-            c.image = r.pictures.first
+            c.image = r.pictures.first ?? UMonogramImage(r.title as NSString, 40)
             c.imageProperties.maximumSize = CGSize(width: 40, height: 40)
             c.imageProperties.reservedLayoutSize = CGSize(width: 40, height: 40)
             c.imageProperties.cornerRadius = 20

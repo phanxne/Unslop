@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Confirmations (Confirm calls, Confirm video calls, Confirm sending messages, Confirm reactions).
+// Confirmations (Confirm Calls, Confirm Video Calls, Confirm Sending Messages, Confirm Reactions).
 //
 // Each hook asks first and only then runs Viber's original method, exactly once, with
 // the same arguments. Cancel runs nothing. A hook whose class or method is missing, or

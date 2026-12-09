@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native chat: the things around the messages, as in Messages. The header shows the
+// Native Chat: the things around the messages, as in Messages. The header shows the
 // avatar centered with the name and a chevron under it (Viber's "Tap here for more
 // options" line goes), day headers are plain small gray text instead of blurred pills,
 // and the button that jumps to the latest message is a Liquid Glass circle.

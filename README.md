@@ -14,9 +14,9 @@ Unslop is a small runtime tweak (a plain dylib, no Substrate or jailbreak needed
 | Tabs | Hides Explore, Stories, Marketplace, ChatGPT, Dating and Viber Pay tabs. Chats, Calls and More stay |
 | Promos | Blocks remote promo banners and the ChatGPT login footer |
 | Typing | Hides incoming typing / recording indicators (display only) |
-| Native look | System bars, SF Pro fonts and SF Symbols in place of Viber's fonts and icons, system colors (Light/Dark aware) |
-| Native chat | Flat, borderless bubbles in the accent color / neutral gray (gradients removed), plain system background, rounded capsule input field |
-| Accent color | Viber purple, any iOS system color or a custom color for buttons, links, badges and icons |
+| Native Look | System bars, SF Pro fonts and SF Symbols in place of Viber's fonts and icons, system colors (Light/Dark aware) |
+| Native Chat | Flat, borderless bubbles in the accent color / neutral gray (gradients removed), plain system background, rounded capsule input field |
+| Accent Color | Viber purple, any iOS system color or a custom color for buttons, links, badges and icons |
 | Settings | Native settings, grouped by category like the iOS Settings app |
 
 Unslop controls what your own Viber client sends and shows, including privacy options Viber sells in Viber Plus (planned, see [FEATURES.md](FEATURES.md)). It does not fake a paid subscription or unlock paid content that Viber delivers from its servers, such as sticker packs, Viber Out or eSIM.
@@ -69,12 +69,12 @@ Viber stores data in an app group that a re-signed copy cannot hold. Unslop redi
 
 Viber's iCloud backup is locked to Viber's team, so a duplicate cannot read it. Unslop can instead save the app's data to one file and load it back, the same way Watusi handles WhatsApp:
 
-- **Back up chats** (Unslop settings, long-press the tab bar): creates a `.unslopbak` file and opens the share sheet. Save it to Files, iCloud Drive or AirDrop it to yourself.
-- **Restore chats**: pick the file; Viber closes, and the restore is applied the next time it opens, before Viber loads its data.
+- **Back Up Chats** (Unslop settings, long-press the tab bar): creates a `.unslopbak` file and opens the share sheet. Save it to Files, iCloud Drive or AirDrop it to yourself.
+- **Restore Chats**: pick the file; Viber closes, and the restore is applied the next time it opens, before Viber loads its data.
 
 Restore works on the same phone and Apple ID: Viber's keychain items are not part of the file. `make test-backup` runs a round-trip test in the iOS Simulator.
 
-**One number, one phone.** Viber links an account to one phone. Signing in to the duplicate with the same number moves the account to it and signs the App Store copy out. History from the App Store copy cannot be exported to Unslop, so the duplicate starts empty (the chat list returns, messages do not). Start with a fresh Unslop install, and use Back up chats from then on.
+**One number, one phone.** Viber links an account to one phone. Signing in to the duplicate with the same number moves the account to it and signs the App Store copy out. History from the App Store copy cannot be exported to Unslop, so the duplicate starts empty (the chat list returns, messages do not). Start with a fresh Unslop install, and use Back Up Chats from then on.
 
 ## Limitations of sideloading
 

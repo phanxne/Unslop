@@ -922,7 +922,7 @@ static const char *const kSymbols[][2] = {
     {"smbCustomerBlockedIcon", "nosign"},
     {"smbCustomerBlockedIcon_black", "nosign"},
     {"Smile", "=face.smiling.inverse"},
-    {"smileys_tab_icon", "=face.smiling.inverse"},
+    {"smileys_tab_icon", "~face.smiling"},
     {"smileysAndPeople", "=face.smiling"},
     {"snap_boticon", "=cpu"},
     {"snap_channelicon", "=dot.radiowaves.left.and.right"},

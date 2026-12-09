@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Export settings… / Import settings…: save and load Unslop settings as a JSON file.
+// Export Settings… / Import Settings…: save and load Unslop settings as a JSON file.
 //
 // File format:
 //   { "format": "unslop-settings", "version": 1, "settings": { "unslop.ads": true, ... } }
@@ -86,7 +86,7 @@ void UExportSettings(UIViewController *from) {
     [NSFileManager.defaultManager createDirectoryAtURL:dir withIntermediateDirectories:YES attributes:nil error:nil];
     NSURL *file = [dir URLByAppendingPathComponent:@"Unslop Settings.json"];
     if (!json || ![json writeToURL:file options:NSDataWritingAtomic error:&err]) {
-        alert(from, @"Export failed", err.localizedDescription ?: @"Could not write the file.");
+        alert(from, @"Export Failed", err.localizedDescription ?: @"Could not write the file.");
         return;
     }
     ULOG(@"settings exported, %lu keys", (unsigned long)settings.count);
@@ -145,13 +145,13 @@ static NSDictionary *readSettingsFile(NSURL *url, NSUInteger *ignored, NSString 
     NSUInteger ignored = 0;
     NSString *problem = nil;
     NSDictionary *settings = readSettingsFile(file, &ignored, &problem);
-    if (!settings) { alert(from, @"Cannot import", problem); return; }
+    if (!settings) { alert(from, @"Can't Import Settings", problem); return; }
 
     NSString *msg = [NSString stringWithFormat:@"%lu %@ from the file will replace your current ones.",
                      (unsigned long)settings.count, settings.count == 1 ? @"setting" : @"settings"];
     if (ignored) msg = [msg stringByAppendingFormat:@" %lu unknown %@ will be skipped.",
                         (unsigned long)ignored, ignored == 1 ? @"entry" : @"entries"];
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Import settings?" message:msg
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Import Settings?" message:msg
                                                         preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     [a addAction:[UIAlertAction actionWithTitle:@"Import" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
@@ -161,7 +161,7 @@ static NSDictionary *readSettingsFile(NSURL *url, NSUInteger *ignored, NSString 
         [[UINotificationFeedbackGenerator new] notificationOccurred:UINotificationFeedbackTypeSuccess];
         // Show the imported values on the settings screen that is still open.
         if ([from isKindOfClass:UITableViewController.class]) [((UITableViewController *)from).tableView reloadData];
-        UIAlertController *q = [UIAlertController alertControllerWithTitle:@"Settings imported"
+        UIAlertController *q = [UIAlertController alertControllerWithTitle:@"Settings Imported"
             message:@"They apply the next time Viber opens. Quit Viber now?"
             preferredStyle:UIAlertControllerStyleAlert];
         [q addAction:[UIAlertAction actionWithTitle:@"Later" style:UIAlertActionStyleCancel handler:nil]];

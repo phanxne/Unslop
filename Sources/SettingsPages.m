@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native settings pages: Viber's Settings screen and the pages under it (Account, Privacy,
+// Native Settings Pages: Viber's Settings screen and the pages under it (Account, Privacy,
 // Notifications, Calls and Messages, Media, General, Appearance, Storage) drawn by
 // SettingsPagesUI.swift. Language is the system's own page for the app.
 //

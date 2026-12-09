@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native chat list: Viber's Chats drawn as the Messages conversation list, from Viber's own
+// Native Chat List: Viber's Chats drawn as the Messages conversation list, from Viber's own
 // rows (Chats.m). A stock plain list of Messages rows: an unread dot, the picture, the name
 // with the time and a chevron, two lines of preview. Swipe actions and the context menu are
 // Viber's own.
@@ -21,13 +21,17 @@ private struct Chat {
 
 private struct ChatRow: View {
     let chat: Chat
+    let actions: [String]   // titles of Viber's swipe actions, offered as accessibility actions
+    let run: (String) -> Void
     @Environment(\.dynamicTypeSize) private var size
-    @ScaledMetric(relativeTo: .body) private var avatarSide: CGFloat = 45
+    @ScaledMetric(relativeTo: .body) private var scaledSide: CGFloat = 45
+    // Grows with text, but not so far that the name loses its room at accessibility sizes.
+    private var avatarSide: CGFloat { min(scaledSide, 64) }
 
     var body: some View {
         HStack(alignment: .center, spacing: 0) {
             Circle()
-                .fill(.tint)
+                .fill(Color(uiColor: UAccentTextColor()))
                 .frame(width: 10, height: 10)
                 .opacity(chat.unread ? 1 : 0)
                 .frame(width: 22)
@@ -63,21 +67,23 @@ private struct ChatRow: View {
         .padding(.vertical, 6)
         .padding(.trailing, 2)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([chat.unread ? "Unread" : nil, chat.name, chat.muted ? "Muted" : nil, chat.preview, chat.date]
+        .accessibilityLabel([chat.unread ? "Unread" : nil, chat.name, chat.verified ? "Verified" : nil, chat.muted ? "Muted" : nil,
+                             chat.preview, chat.date]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
+        .accessibilityActions {
+            // SwiftUI gives these to the system last one first; Delete belongs at the end.
+            ForEach(actions.reversed(), id: \.self) { title in
+                Button(title) { run(title) }
+            }
+        }
     }
 
     @ViewBuilder private var avatar: some View {
         if let a = chat.avatar {
             Image(uiImage: a).resizable().scaledToFill()
         } else {
-            ZStack {
-                Circle().fill(Color(.systemGray3))
-                Text(initials(chat.name))
-                    .font(.system(size: avatarSide * 0.4, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white)
-            }
+            Monogram(name: chat.name)
         }
     }
 
@@ -89,11 +95,6 @@ private struct ChatRow: View {
             Image(systemName: "bell.slash.fill").font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
         }
     }
-}
-
-private func initials(_ name: String) -> String {
-    let words = name.split(separator: " ").filter { $0.first?.isLetter == true }
-    return words.prefix(2).compactMap { $0.first.map(String.init) }.joined().uppercased()
 }
 
 private final class ChatsCard: UIViewController, UICollectionViewDelegate {
@@ -123,16 +124,62 @@ private final class ChatsCard: UIViewController, UICollectionViewDelegate {
         view.backgroundColor = .systemBackground
 
         let cell = UICollectionView.CellRegistration<UICollectionViewListCell, String> { [weak self] cell, _, id in
-            guard let chat = self?.chats[id] else { return }
-            cell.contentConfiguration = UIHostingConfiguration { ChatRow(chat: chat) }
-                .margins(.leading, 0)
-                .margins(.vertical, 0)
+            guard let self, let chat = self.chats[id] else { return }
+            // The row is one SwiftUI element, which hides the cell's swipe actions from VoiceOver
+            // and Switch Control: offer them as its custom actions (looked up only while one of
+            // the two runs). The row gets their titles, not Viber's handlers: see run.
+            let titles = UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
+                ? self.actions(chat.section, chat.row).compactMap(\.title).filter { !$0.isEmpty } : []
+            cell.contentConfiguration = UIHostingConfiguration {
+                ChatRow(chat: chat, actions: titles) { [weak self] in self?.run($0, on: chat) }
+            }
+            .margins(.leading, 0)
+            .margins(.vertical, 0)
         }
         source = UICollectionViewDiffableDataSource(collectionView: collection) { cv, ip, id in
             cv.dequeueConfiguredReusableCell(using: cell, for: ip, item: id)
         }
         NotificationCenter.default.addObserver(self, selector: #selector(changed(_:)), name: .UChatInfoChanged, object: nil)
+        for name in [UIAccessibility.voiceOverStatusDidChangeNotification, UIAccessibility.switchControlStatusDidChangeNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(assistiveTechChanged), name: name, object: nil)
+        }
         reload()
+    }
+
+    @objc private func assistiveTechChanged() { reload() }
+
+    // Viber's swipe actions for a row of its list, both sides together, Delete last.
+    private func actions(_ section: Int, _ row: Int) -> [UIContextualAction] {
+        guard let viber else { return [] }
+        let all = [true, false].flatMap { UChatsSwipe(viber, section, row, $0)?.actions ?? [] }
+        return all.filter { $0.style != .destructive } + all.filter { $0.style == .destructive }
+    }
+
+    // Where a chat is in Viber's list now, nil when it is gone or can't be told from another.
+    private func place(of chat: Chat) -> (section: Int, row: Int)? {
+        guard let viber else { return nil }
+        viber.view.layoutIfNeeded()   // after a reload Viber's cells show the old rows until it lays out
+        var same = (0..<UChatsCount(viber)).compactMap { UChatsRow(viber, $0) as? [String: Any] }
+            .filter { $0["name"] as? String == chat.name }
+        // Several chats with this name, now or when the row was read: go by message and time too.
+        if same.count > 1 || chats.values.filter({ $0.name == chat.name }).count > 1 {
+            same = same.filter { $0["preview"] as? String ?? "" == chat.preview && $0["date"] as? String ?? "" == chat.date }
+        }
+        guard same.count == 1, let section = same[0]["section"] as? Int, let row = same[0]["row"] as? Int else { return nil }
+        return (section, row)
+    }
+
+    // Runs a swipe action on a chat, from a swipe, the menu or an assistive technology. Viber's
+    // handlers may act on the row number they were made for, and its list can move before this
+    // one is read again: so the chat is looked up now and its actions are made anew. When the
+    // chat or the action is gone nothing runs, and the list is read again.
+    private func run(_ title: String, on chat: Chat, done: @escaping (Bool) -> Void = { _ in }) {
+        guard let now = place(of: chat), let a = actions(now.section, now.row).first(where: { $0.title == title }) else {
+            done(false)
+            reload()
+            return
+        }
+        a.handler(a, collection, done)
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -225,25 +272,31 @@ private final class ChatsCard: UIViewController, UICollectionViewDelegate {
     }
 
     private func swipe(_ ip: IndexPath, leading: Bool) -> UISwipeActionsConfiguration? {
-        guard let viber, let c = chat(at: ip) else { return nil }
-        return UChatsSwipe(viber, c.section, c.row, leading)
+        guard let viber, let c = chat(at: ip), let own = UChatsSwipe(viber, c.section, c.row, leading) else { return nil }
+        let shown = UISwipeActionsConfiguration(actions: own.actions.map { a in
+            guard let title = a.title else { return a }
+            let b = UIContextualAction(style: a.style, title: title) { [weak self] _, _, done in self?.run(title, on: c, done: done) }
+            b.image = a.image
+            b.backgroundColor = a.backgroundColor
+            return b
+        })
+        shown.performsFirstActionWithFullSwipe = own.performsFirstActionWithFullSwipe
+        return shown
     }
 
     func collectionView(_ cv: UICollectionView, contextMenuConfigurationForItemsAt ips: [IndexPath], point: CGPoint) -> UIContextMenuConfiguration? {
         guard let viber, let ip = ips.first, let c = chat(at: ip) else { return nil }
         if let own = UChatsMenu(viber, c.section, c.row) { return own }
         // Viber's list has no menu of its own: offer its swipe actions there, as Messages does.
-        let all = [true, false].flatMap { UChatsSwipe(viber, c.section, c.row, $0)?.actions ?? [] }
-        let actions = all.filter { $0.style != .destructive } + all.filter { $0.style == .destructive }   // Delete last
-        guard !actions.isEmpty else { return nil }
-        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak cv] _ in
-            UIMenu(children: actions.map { a in
-                UIAction(title: a.title ?? "", image: a.image, attributes: a.style == .destructive ? .destructive : []) { _ in
-                    let host = cv?.cellForItem(at: ip) ?? UIView()
-                    a.handler(a, host) { _ in }
+        let items = actions(c.section, c.row).compactMap { a in
+            a.title.map { title in
+                UIAction(title: title, image: a.image, attributes: a.style == .destructive ? .destructive : []) { [weak self] _ in
+                    self?.run(title, on: c)
                 }
-            })
+            }
         }
+        guard !items.isEmpty else { return nil }
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in UIMenu(children: items) }
     }
 
     func collectionView(_ cv: UICollectionView, didSelectItemAt ip: IndexPath) {
@@ -267,6 +320,13 @@ private final class SearchHost: UIViewController {
     }
 
     private var watch: Timer?
+
+    // Viber colors the placeholder for its own search field, too faint here in light mode.
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        guard let field = navigationItem.searchController?.searchBar.searchTextField, let text = field.placeholder else { return }
+        field.attributedPlaceholder = NSAttributedString(string: text, attributes: [.foregroundColor: UIColor.secondaryLabel])
+    }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)

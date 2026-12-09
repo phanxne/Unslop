@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native chat info: Viber's chat info screen as a Contacts card, drawn by SwiftUI
+// Native Chat Info: Viber's chat info screen as a Contacts card, drawn by SwiftUI
 // (ChatInfoUI.swift).
 //
 // Viber's controller stays: it keeps its table, view model and router, and Unslop reads the

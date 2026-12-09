@@ -8,7 +8,7 @@
 
 #pragma mark - catalog
 
-// Stored under "unslop.tabs.<key>", plain plist types (Export settings… saves them):
+// Stored under "unslop.tabs.<key>", plain plist types (Export Settings… saves them):
 //   order       array of tab IDs, in tab bar order
 //   removed     array of Viber tab IDs the user removed
 //   start       tab ID selected on launch (absent: Viber decides)
@@ -26,9 +26,9 @@ static NSArray<NSDictionary *> *ViberTabs(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         a = @[
-            @{@"id": @"chats", @"name": @"Chats", @"sym": @"bubble.left.and.bubble.right", @"match": @[@"ChatsList"]},
+            @{@"id": @"chats", @"name": @"Chats", @"sym": @"message", @"match": @[@"ChatsList"]},
             @{@"id": @"calls", @"name": @"Calls", @"sym": @"phone", @"match": @[@"Calltacts"]},
-            @{@"id": @"explore", @"name": @"Explore", @"sym": @"safari", @"match": @[@"Explore"]},
+            @{@"id": @"explore", @"name": @"Explore", @"sym": @"square.grid.2x2", @"match": @[@"Explore"]},
             @{@"id": @"stories", @"name": @"Stories", @"sym": @"play.rectangle.on.rectangle", @"match": @[@"Shortica"]},
             @{@"id": @"marketplace", @"name": @"Marketplace", @"sym": @"bag", @"match": @[@"Marketplace"]},
             @{@"id": @"chatgpt", @"name": @"ChatGPT", @"sym": @"sparkles", @"match": @[@"ChatGPT"]},
@@ -318,11 +318,14 @@ static void hookTabItems(void) {
 static void styleTab(UIViewController *vc, NSString *tid, ULayout *l) {
     UTabStyle *st = nil;
     NSString *title = l ? l.titles[tid] : nil, *icon = l ? l.icons[tid] : nil;
-    // Native settings tab: More is named and drawn as the Settings app unless the layout says otherwise.
+    // Native Settings Tab: More is named and drawn as the Settings app unless the layout says otherwise.
     if ([tid isEqual:@"more"] && UPref(@"theme.native") && UPref(@"theme.more")) {
         if (!title.length) title = @"Settings";
         if (!icon.length) icon = @"gearshape";
     }
+    // Native Look: the system symbol for Viber's tabs, which takes the tab bar's colors. Viber's
+    // own tab pictures are drawn in its theme's color and vanish when the bar is the other way.
+    if (!icon.length && UPref(@"theme.native") && KindOf(tid) == UTabViber) icon = InfoFor(tid)[@"sym"];
     if (title.length || icon.length || l.hideLabels) {
         st = UTabStyle.new; st.title = title; st.icon = icon; st.hideLabel = l.hideLabels;
     }
@@ -741,10 +744,11 @@ static UITableViewCell *plainCell(void) {
 - (void)setHighlighted:(BOOL)h { [super setHighlighted:h]; self.contentView.alpha = h ? 0.6 : 1; }
 - (void)paint {
     self.contentView.backgroundColor = self.chosen ? self.tintColor : UIColor.secondarySystemGroupedBackgroundColor;
-    self.icon.tintColor = self.chosen ? UIColor.whiteColor : UIColor.labelColor;
+    self.icon.tintColor = self.chosen ? UOnAccentColor() : UIColor.labelColor;
     self.accessibilityTraits = UIAccessibilityTraitButton | (self.chosen ? UIAccessibilityTraitSelected : 0);
 }
 - (void)tintColorDidChange { [super tintColorDidChange]; [self paint]; }
+- (void)traitCollectionDidChange:(UITraitCollection *)p { [super traitCollectionDidChange:p]; [self paint]; }
 @end
 
 // Curated SF Symbols: [symbol, spoken name].
@@ -780,16 +784,20 @@ static NSArray<NSArray<NSString *> *> *IconChoices(void) {
 @interface UIconPicker : UICollectionViewController
 @property UTabEdit *edit;
 @property (copy) NSString *tabID;
+@property (copy) NSString *devChosen;   // -unslop.devtabs only: shows a chosen cell without changing the layout
 @end
 
 @implementation UIconPicker
-- (instancetype)init {
-    NSCollectionLayoutSize *item = [NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1.0 / 6]
-                                                                 heightDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1.0 / 6]];
+// Six icons a row; four at accessibility text sizes, where the title2 glyphs outgrow a sixth.
+static NSCollectionLayoutSection *iconSection(id<NSCollectionLayoutEnvironment> env) {
+    BOOL big = UIContentSizeCategoryIsAccessibilityCategory(env.traitCollection.preferredContentSizeCategory);
+    CGFloat f = 1.0 / (big ? 4 : 6);
+    NSCollectionLayoutSize *item = [NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:f]
+                                                                 heightDimension:[NSCollectionLayoutDimension fractionalWidthDimension:f]];
     NSCollectionLayoutItem *it = [NSCollectionLayoutItem itemWithLayoutSize:item];
     it.contentInsets = NSDirectionalEdgeInsetsMake(4, 4, 4, 4);
     NSCollectionLayoutSize *row = [NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1]
-                                                                heightDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1.0 / 6]];
+                                                                heightDimension:[NSCollectionLayoutDimension fractionalWidthDimension:f]];
     NSCollectionLayoutGroup *g = [NSCollectionLayoutGroup horizontalGroupWithLayoutSize:row subitems:@[it]];
     NSCollectionLayoutSection *sec = [NSCollectionLayoutSection sectionWithGroup:g];
     sec.contentInsets = NSDirectionalEdgeInsetsMake(12, 16, 24, 16);
@@ -798,7 +806,12 @@ static NSArray<NSArray<NSString *> *> *IconChoices(void) {
                                                                           heightDimension:[NSCollectionLayoutDimension estimatedDimension:44]]
                                     elementKind:UICollectionElementKindSectionHeader alignment:NSRectAlignmentTop];
     sec.boundarySupplementaryItems = @[head];
-    return [super initWithCollectionViewLayout:[[UICollectionViewCompositionalLayout alloc] initWithSection:sec]];
+    return sec;
+}
+
+- (instancetype)init {
+    return [super initWithCollectionViewLayout:[[UICollectionViewCompositionalLayout alloc]
+        initWithSectionProvider:^NSCollectionLayoutSection *(NSInteger i, id<NSCollectionLayoutEnvironment> env) { return iconSection(env); }]];
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
@@ -818,7 +831,7 @@ static NSArray<NSArray<NSString *> *> *IconChoices(void) {
     NSArray *p = IconChoices()[ip.item];
     c.icon.image = [UIImage systemImageNamed:p[0]];
     c.accessibilityLabel = p[1];
-    c.chosen = [p[0] isEqual:self.edit.layout.icons[self.tabID]];
+    c.chosen = [p[0] isEqual:self.edit.layout.icons[self.tabID]] || [p[0] isEqual:self.devChosen];
     return c;
 }
 - (UICollectionReusableView *)collectionView:(UICollectionView *)cv viewForSupplementaryElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)ip {
@@ -939,7 +952,7 @@ static NSArray<NSArray<NSString *> *> *IconChoices(void) {
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Start tab";
+    self.title = @"Start Tab";
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
     NSMutableArray *c = [NSMutableArray arrayWithObject:@""];
     for (NSString *t in self.edit.layout.order) if (KindOf(t) != UTabShortcut) [c addObject:t];
@@ -983,7 +996,7 @@ enum { kSecTabs, kSecAdd, kSecOptions, kSecReset, kSecCount };
 @implementation UTabEditor
 - (instancetype)init {
     if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) {
-        self.title = @"Edit tab bar";
+        self.title = @"Tab Bar";
         self.edit = [UTabEdit fresh];
     }
     return self;
@@ -1012,7 +1025,7 @@ enum { kSecTabs, kSecAdd, kSecOptions, kSecReset, kSecCount };
 - (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s {
     switch (s) {
         case kSecTabs: return @"Tabs";
-        case kSecAdd: return @"More tabs";
+        case kSecAdd: return @"More Tabs";
         case kSecOptions: return @"Options";
         default: return nil;
     }
@@ -1052,7 +1065,7 @@ enum { kSecTabs, kSecAdd, kSecOptions, kSecReset, kSecCount };
         cfg.secondaryTextProperties.color = UIColor.secondaryLabelColor;
         NSMutableArray *notes = [NSMutableArray array];
         if (self.edit.layout.titles[t] && ip.section == kSecTabs) [notes addObject:[self.edit nameOf:t]];
-        if ([t isEqual:self.edit.layout.start] && ip.section == kSecTabs) [notes addObject:@"Start tab"];
+        if ([t isEqual:self.edit.layout.start] && ip.section == kSecTabs) [notes addObject:@"Start Tab"];
         if (KindOf(t) == UTabShortcut) [notes addObject:@"Shortcut"];
         cfg.secondaryText = notes.count ? [notes componentsJoinedByString:@" · "] : nil;
         if (ip.section == kSecTabs) {
@@ -1069,13 +1082,13 @@ enum { kSecTabs, kSecAdd, kSecOptions, kSecReset, kSecCount };
         c.selectionStyle = UITableViewCellSelectionStyleNone;
     } else if (ip.section == kSecOptions && ip.row == 0) {
         cfg = [UIListContentConfiguration valueCellConfiguration];
-        cfg.text = @"Start tab";
+        cfg.text = @"Start Tab";
         NSString *s = self.edit.layout.start;
         cfg.secondaryText = s.length ? [self.edit shownNameOf:s] : @"Automatic";
         c.editingAccessoryType = UITableViewCellAccessoryDisclosureIndicator;
     } else if (ip.section == kSecOptions) {
         cfg = [UIListContentConfiguration subtitleCellConfiguration];
-        cfg.text = @"Hide tab labels";
+        cfg.text = @"Hide Tab Labels";
         cfg.secondaryText = @"Icons only";
         cfg.secondaryTextProperties.color = UIColor.secondaryLabelColor;
         UISwitch *sw = UISwitch.new;
@@ -1088,7 +1101,7 @@ enum { kSecTabs, kSecAdd, kSecOptions, kSecReset, kSecCount };
         c.selectionStyle = UITableViewCellSelectionStyleNone;
         c.accessibilityLabel = cfg.text;
     } else {
-        cfg.text = @"Reset tab bar";
+        cfg.text = @"Reset Tab Bar";
         cfg.textProperties.color = UIColor.systemRedColor;
         cfg.textProperties.alignment = UIListContentTextAlignmentCenter;
     }
@@ -1161,7 +1174,7 @@ enum { kSecTabs, kSecAdd, kSecOptions, kSecReset, kSecCount };
     UIAlertController *a = [UIAlertController alertControllerWithTitle:nil
         message:@"All of Viber's tabs come back in Viber's order, with Viber's names and icons."
         preferredStyle:UIAlertControllerStyleActionSheet];
-    [a addAction:[UIAlertAction actionWithTitle:@"Reset tab bar" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *x) {
+    [a addAction:[UIAlertAction actionWithTitle:@"Reset Tab Bar" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *x) {
         ULayout *l = self.edit.layout;
         l.order = [self.edit.viberIDs mutableCopy];
         l.start = nil; l.hideLabels = NO;
@@ -1177,3 +1190,28 @@ enum { kSecTabs, kSecAdd, kSecOptions, kSecReset, kSecCount };
 @end
 
 UIViewController *UTabEditorController(void) { return UTabEditor.new; }
+
+// Development aid (launch argument -unslop.devtabs editor|icon): 20 s after launch, shows the
+// tab bar editor, or the icon picker of the first tab, over the app for a -unslop.devscript
+// snap. Nothing is changed; leaving the screens saves nothing new.
+__attribute__((constructor)) static void devTabs(void) {
+    NSString *mode = [NSUserDefaults.standardUserDefaults stringForKey:@"unslop.devtabs"];
+    if (!mode) return;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        UIViewController *top = nil;
+        for (UIScene *s in UIApplication.sharedApplication.connectedScenes)
+            if ([s isKindOfClass:UIWindowScene.class]) for (UIWindow *w in ((UIWindowScene *)s).windows) if (w.isKeyWindow) top = w.rootViewController;
+        while (top.presentedViewController) top = top.presentedViewController;
+        if (!top) return;
+        UTabEditor *e = UTabEditor.new;
+        UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:e];
+        [top presentViewController:n animated:NO completion:^{
+            if (![mode isEqual:@"icon"]) return;
+            UIconPicker *p = UIconPicker.new;
+            p.edit = e.edit; p.tabID = e.edit.layout.order.firstObject;
+            for (NSString *t in e.edit.layout.order) if (e.edit.layout.icons[t]) { p.tabID = t; break; }   // one with a chosen icon
+            if (!e.edit.layout.icons[p.tabID]) p.devChosen = IconChoices().firstObject.firstObject;
+            [n pushViewController:p animated:NO];
+        }];
+    });
+}

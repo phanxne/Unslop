@@ -53,12 +53,12 @@ Glass. Screens were mapped with `-unslop.uidump YES` (class names only).
    custom dialogs become `UIAlertController`s; banners hidden or replaced.
    *Found:* Viber's alerts are already `UIAlertController`s and its custom bottom sheets
    belong to Viber Pay and Viber Plus, which are hidden. *Done:* first-use tip banners and
-   tooltips (Settings > Hide tips).
+   tooltips (Settings > Hide Tips).
 6. **Buttons.** Call-to-action buttons use `UIButton.Configuration` glass styles.
    *Done:* system symbols in bar buttons, the system camera symbol on Chats, the system back
    chevron in chats, glass forward shortcuts beside media, and glass behind Viber's pill
    buttons (`Buttons.m`).
 
-Each phase ships behind Appearance > Native look, gets a device check, and its own row in
+Each phase ships behind Appearance > Native Look, gets a device check, and its own row in
 FEATURES.md. Calls in progress, the camera, the media editor and Explore's web content are
 last: they are either untestable under the device rules or not UIKit.

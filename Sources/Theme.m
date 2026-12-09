@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native look: system bars, accent color, system colors/fonts on the chat list.
+// Native Look: system bars, accent color, system colors/fonts on the chat list.
 #import "Unslop.h"
 #import <objc/runtime.h>
 #import <objc/message.h>
@@ -110,7 +110,7 @@ static void hookContentScrollViews(void) {
     }));
 }
 
-#pragma mark - Accent color
+#pragma mark - Accent Color
 
 // Inside a color initializer that already recolored, inner initializers (colorWithRed calls
 // initWithRed) must not recolor again: an accent that is itself in the purple range would
@@ -123,31 +123,26 @@ static UIColor *raw(CGFloat r, CGFloat g, CGFloat b, CGFloat a) {
     gInColorInit--;
     return c;
 }
-static UIColor *dyn(uint32_t light, uint32_t dark) {
-    return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *t) {
-        uint32_t c = t.userInterfaceStyle == UIUserInterfaceStyleDark ? dark : light;
-        return raw(((c >> 16) & 0xff) / 255.0, ((c >> 8) & 0xff) / 255.0, (c & 0xff) / 255.0, 1);
-    }];
-}
 
-// Viber first, then the iOS system colors (light and dark values).
+// Viber first, then the iOS system colors: light and dark values, then the light and dark
+// values the system uses with Increase Contrast (0 for Viber: computed, as for custom colors).
 static NSArray<NSArray *> *presetTable(void) {
     static NSArray *t;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        t = @[@[@"viber", @"Viber", @0x7360F2, @0x7360F2],
-              @[@"blue", @"Blue", @0x007AFF, @0x0A84FF],
-              @[@"indigo", @"Indigo", @0x5856D6, @0x5E5CE6],
-              @[@"purple", @"Purple", @0xAF52DE, @0xBF5AF2],
-              @[@"pink", @"Pink", @0xFF2D55, @0xFF375F],
-              @[@"red", @"Red", @0xFF3B30, @0xFF453A],
-              @[@"orange", @"Orange", @0xFF9500, @0xFF9F0A],
-              @[@"yellow", @"Yellow", @0xFFCC00, @0xFFD60A],
-              @[@"green", @"Green", @0x34C759, @0x30D158],
-              @[@"mint", @"Mint", @0x00C7BE, @0x63E6E2],
-              @[@"teal", @"Teal", @0x30B0C7, @0x40C8E0],
-              @[@"cyan", @"Cyan", @0x32ADE6, @0x64D2FF],
-              @[@"graphite", @"Graphite", @0x8E8E93, @0x98989D]];
+        t = @[@[@"viber", @"Viber", @0x7360F2, @0x7360F2, @0, @0],
+              @[@"blue", @"Blue", @0x007AFF, @0x0A84FF, @0x0040DD, @0x409CFF],
+              @[@"indigo", @"Indigo", @0x5856D6, @0x5E5CE6, @0x3634A3, @0x7D7AFF],
+              @[@"purple", @"Purple", @0xAF52DE, @0xBF5AF2, @0x8944AB, @0xDA8FFF],
+              @[@"pink", @"Pink", @0xFF2D55, @0xFF375F, @0xD30F45, @0xFF6482],
+              @[@"red", @"Red", @0xFF3B30, @0xFF453A, @0xD70015, @0xFF6961],
+              @[@"orange", @"Orange", @0xFF9500, @0xFF9F0A, @0xC93400, @0xFFB340],
+              @[@"yellow", @"Yellow", @0xFFCC00, @0xFFD60A, @0xB25000, @0xFFD426],
+              @[@"green", @"Green", @0x34C759, @0x30D158, @0x248A3D, @0x30DB5B],
+              @[@"mint", @"Mint", @0x00C7BE, @0x63E6E2, @0x0C817B, @0x66D4CF],
+              @[@"teal", @"Teal", @0x30B0C7, @0x40C8E0, @0x008299, @0x5DE6FF],
+              @[@"cyan", @"Cyan", @0x32ADE6, @0x64D2FF, @0x0071A4, @0x70D7FF],
+              @[@"graphite", @"Graphite", @0x8E8E93, @0x98989D, @0x6C6C70, @0xAEAEB2]];
     });
     return t;
 }
@@ -165,7 +160,7 @@ NSString *UAccentID(void) {
     uint32_t hex;
     if (s && parseHex(s, &hex)) return s;
     for (NSArray *p in presetTable()) if ([p[0] isEqual:s]) return s;
-    return UPref(@"theme.tint") ? @"blue" : @"viber";   // before Accent color: the System accent switch
+    return UPref(@"theme.tint") ? @"blue" : @"viber";   // before Accent Color: the System accent switch
 }
 
 // Light and dark RGB of an accent ID.
@@ -176,10 +171,83 @@ static BOOL accentRGB(NSString *accentID, uint32_t *light, uint32_t *dark) {
     return NO;
 }
 
-UIColor *UAccentColorFor(NSString *accentID) {
+// Contrast, as WCAG and Apple's accessibility guidelines define it.
+static CGFloat lumOf(uint32_t c) {
+    CGFloat k[3] = {((c >> 16) & 0xff) / 255.0, ((c >> 8) & 0xff) / 255.0, (c & 0xff) / 255.0};
+    for (int i = 0; i < 3; i++) k[i] = k[i] <= 0.03928 ? k[i] / 12.92 : pow((k[i] + 0.055) / 1.055, 2.4);
+    return 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2];
+}
+static CGFloat contrastOf(uint32_t a, uint32_t b) {
+    CGFloat x = lumOf(a), y = lumOf(b);
+    return (MAX(x, y) + 0.05) / (MIN(x, y) + 0.05);
+}
+
+// The color mixed toward black (darken) or white until it reaches the contrast against bg.
+static uint32_t withContrast(uint32_t c, uint32_t bg, BOOL darken, CGFloat target) {
+    uint32_t out = c;
+    for (int i = 1; i <= 50 && contrastOf(out, bg) < target; i++) {
+        CGFloat t = i / 50.0, k[3] = {(c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff};
+        for (int j = 0; j < 3; j++) k[j] = darken ? k[j] * (1 - t) : k[j] + (255 - k[j]) * t;
+        out = ((uint32_t)lround(k[0]) << 16) | ((uint32_t)lround(k[1]) << 8) | (uint32_t)lround(k[2]);
+    }
+    return out;
+}
+
+// The accent's RGB for an appearance: with Increase Contrast, the system's own high-contrast
+// value for a preset, else the color darkened (light) or lightened (dark) to 4.5:1 against
+// the system background.
+static uint32_t accentFor(NSString *accentID, UITraitCollection *t) {
     uint32_t l, d;
-    if (!accentRGB(accentID, &l, &d)) accentRGB(@"viber", &l, &d);
-    return dyn(l, d);
+    if (!accentRGB(accentID, &l, &d)) { accentID = @"viber"; accentRGB(accentID, &l, &d); }
+    BOOL dark = t.userInterfaceStyle == UIUserInterfaceStyleDark;
+    uint32_t c = dark ? d : l;
+    if (t.accessibilityContrast != UIAccessibilityContrastHigh) return c;
+    for (NSArray *p in presetTable())
+        if ([p[0] isEqual:accentID] && [p[dark ? 5 : 4] unsignedIntValue]) return [p[dark ? 5 : 4] unsignedIntValue];
+    return withContrast(c, dark ? 0x000000 : 0xFFFFFF, !dark, 4.5);
+}
+
+static UIColor *rawHex(uint32_t c) {
+    return raw(((c >> 16) & 0xff) / 255.0, ((c >> 8) & 0xff) / 255.0, (c & 0xff) / 255.0, 1);
+}
+
+UIColor *UAccentColorFor(NSString *accentID) {
+    NSString *a = [accentID copy];
+    return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *t) { return rawHex(accentFor(a, t)); }];
+}
+
+// The accent for text and small indicators: at least 4.5:1 against grouped backgrounds
+// (darkened in light mode against #F2F2F7, lightened in dark mode against #1C1C1E).
+UIColor *UAccentTextColor(void) {
+    NSString *a = UAccentID();
+    return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *t) {
+        BOOL dark = t.userInterfaceStyle == UIUserInterfaceStyleDark;
+        return rawHex(withContrast(accentFor(a, t), dark ? 0x1C1C1E : 0xF2F2F7, !dark, 4.5));
+    }];
+}
+
+// Content drawn on the accent: white as in Messages and Apple's prominent buttons (white stays
+// on systemGreen at about 2.2:1) unless the accent is so light that white falls under 2:1, as
+// with yellow; then black or white, whichever contrasts more. TranscriptUI.swift uses the same rule.
+UIColor *UOnAccentColor(void) {
+    NSString *a = UAccentID();
+    return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *t) {
+        uint32_t c = accentFor(a, t);
+        CGFloat white = contrastOf(c, 0xFFFFFF), black = contrastOf(c, 0x000000);
+        return white >= 2 || white >= black ? UIColor.whiteColor : UIColor.blackColor;
+    }];
+}
+
+// Whether content on the accent is black in light or dark mode.
+BOOL UAccentPrefersDarkContent(void) {
+    UIColor *on = UOnAccentColor();
+    for (NSNumber *s in @[@(UIUserInterfaceStyleLight), @(UIUserInterfaceStyleDark)]) {
+        UITraitCollection *t = [UITraitCollection traitCollectionWithUserInterfaceStyle:s.integerValue];
+        CGFloat w = 1;
+        [[on resolvedColorWithTraitCollection:t] getWhite:&w alpha:NULL];
+        if (w < 0.5) return YES;
+    }
+    return NO;
 }
 
 NSString *UAccentNameFor(NSString *accentID) {
@@ -189,7 +257,7 @@ NSString *UAccentNameFor(NSString *accentID) {
 
 NSArray<NSArray *> *UAccentPresets(void) {
     NSMutableArray *out = [NSMutableArray array];
-    for (NSArray *p in presetTable()) [out addObject:@[p[0], p[1], dyn([p[2] unsignedIntValue], [p[3] unsignedIntValue])]];
+    for (NSArray *p in presetTable()) [out addObject:@[p[0], p[1], UAccentColorFor(p[0])]];
     return out;
 }
 
@@ -469,7 +537,7 @@ static void hookCameraButton(void) {
     if (!c) return;
     Method m = class_getInstanceMethod(c, s);
     void (*orig)(id, SEL) = (void *)method_getImplementation(m);
-    // Under Native look the animation is replaced by a system symbol (Buttons.m), which takes the accent itself.
+    // Under Native Look the animation is replaced by a system symbol (Buttons.m), which takes the accent itself.
     IMP blk = imp_implementationWithBlock(^(UIView *me) { orig(me, s); if (me.window && !UPref(@"theme.native")) hueRotate(me); });
     if (!class_addMethod(c, s, blk, method_getTypeEncoding(m))) method_setImplementation(m, blk);
 }
@@ -567,6 +635,24 @@ void UInstallTheme(void) {
     if (UPref(@"theme.chat")) hookChat();
     NSString *accent = UAccentID();
     if (![accent isEqual:@"viber"]) { setAccentTarget(accent); hookWindowTint(); }
-    if (UPref(@"theme.native")) { UInstallNativeButtons(); UInstallMonochrome(); UInstallChatInfo(); UInstallCalls(); UInstallMore(); UInstallSettingsPages(); UInstallChats(); }   // after the accent hooks, so its bar images come first
+    // A very light accent (Yellow) can't be read on the selected tab: its text shade there
+    // (the tab's label is in Mono.m, hookTabLabels).
+    if (UPref(@"theme.native") && UAccentPrefersDarkContent()) UITabBar.appearance.tintColor = UAccentTextColor();
+    if (UPref(@"theme.native")) { UInstallNativeButtons(); UInstallMonochrome(); UInstallChatInfo(); UInstallCalls(); UInstallMore(); UInstallSettingsPages(); UInstallChats(); UInstallTranscript(); }   // after the accent hooks, so its bar images come first
     ULOG(@"theme installed (native=%d accent=%@)", UPref(@"theme.native"), [accent hasPrefix:@"#"] ? @"custom" : accent);
+    // UI dump only: the accent's colors in each appearance, as hex.
+    NSMutableArray *o = [NSMutableArray array];
+    for (NSNumber *hc in @[@NO, @YES]) for (NSNumber *dk in @[@NO, @YES]) {
+        UITraitCollection *t = [UITraitCollection traitCollectionWithTraitsFromCollections:@[
+            [UITraitCollection traitCollectionWithUserInterfaceStyle:dk.boolValue ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight],
+            [UITraitCollection traitCollectionWithAccessibilityContrast:hc.boolValue ? UIAccessibilityContrastHigh : UIAccessibilityContrastNormal]]];
+        NSMutableArray *v = [NSMutableArray array];
+        for (UIColor *c in @[UAccentColorFor(accent), UAccentTextColor(), UOnAccentColor()]) {
+            CGFloat r = 0, g = 0, b = 0;
+            [[c resolvedColorWithTraitCollection:t] getRed:&r green:&g blue:&b alpha:NULL];
+            [v addObject:[NSString stringWithFormat:@"%02X%02X%02X", (int)lround(r * 255), (int)lround(g * 255), (int)lround(b * 255)]];
+        }
+        [o addObject:[NSString stringWithFormat:@"%@%@=%@", dk.boolValue ? @"dark" : @"light", hc.boolValue ? @"+hc" : @"", [v componentsJoinedByString:@"/"]]];
+    }
+    UDevLog([NSString stringWithFormat:@"accent colors (fill/text/on) %@", [o componentsJoinedByString:@" "]]);
 }

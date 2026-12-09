@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Privacy (Allow screenshots, Don't send typing, Hide online status, Don't send seen,
-// Send seen when I reply, Seen exceptions…).
+// Privacy (Allow Screenshots, Don't Send Typing, Hide Online Status, Don't Send Seen,
+// Send Seen When I Reply, Seen Exceptions…).
 //
 // The typing, online and seen hooks sit at the last Objective-C layer before Viber's network library,
 // so they cover every screen that produces the event. Each blocked event is logged as
@@ -60,7 +60,7 @@ static void diag(NSString *kind, NSString *fmt, ...) {
     if (log) ULOG(@"%@", line);
 }
 
-#pragma mark - Don't send typing
+#pragma mark - Don't Send Typing
 
 static IMP oTyping1, oTypingGroup;
 
@@ -83,7 +83,7 @@ static int hookTyping(void) {
     return n;
 }
 
-#pragma mark - Hide online status
+#pragma mark - Hide Online Status
 
 // Viber shows you online while the app tells the server it is in the foreground.
 // These hooks always report background mode (1) instead of foreground (0), at
@@ -144,20 +144,20 @@ static int hookOnline(void) {
     return n;
 }
 
-#pragma mark - Don't send seen
+#pragma mark - Don't Send Seen
 
 // Reading a chat makes the ack manager send CSyncConversationMsg / CSyncGroupMsg, which
 // the server turns into "seen" for the sender (and read state for your other devices).
 // The local database is already marked read before this point, so chats still show as
 // read here. The completion is called with success so nothing is queued for retry.
 //
-// Seen exceptions: a chat is identified by the ID the ack manager itself gets, "m:<member ID>"
+// Seen Exceptions: a chat is identified by the ID the ack manager itself gets, "m:<member ID>"
 // for 1:1 chats and "g:<group ID>" for groups, communities and My Notes. The lists are stored
-// as { chat key: conversation UID } under unslop.seen.always (used while Don't send seen is on)
+// as { chat key: conversation UID } under unslop.seen.always (used while Don't Send Seen is on)
 // and unslop.seen.never (used while it is off). The UID is only used to look the chat's name up
-// for the Seen exceptions… screen; names are never stored or logged.
+// for the Seen Exceptions… screen; names are never stored or logged.
 //
-// Send seen when I reply: the last blocked read of each chat is kept in memory with its
+// Send Seen When I Reply: the last blocked read of each chat is kept in memory with its
 // original arguments. Right after your own send or reaction in that chat goes through, it is
 // sent exactly as Viber would have sent it, and new reads of that chat pass for a few seconds.
 static NSString *const kSeenAlways = @"unslop.seen.always";
@@ -384,7 +384,7 @@ static int hookSeen(void) {
     return n;
 }
 
-// Installed at launch while Don't send seen is on or the Never list has chats, and on the
+// Installed at launch while Don't Send Seen is on or the Never list has chats, and on the
 // first change to a list.
 static void ensureSeenHooks(void) {
     static dispatch_once_t once;
@@ -394,7 +394,7 @@ static void ensureSeenHooks(void) {
     });
 }
 
-#pragma mark Send seen when I reply
+#pragma mark Send Seen When I Reply
 
 // Called on the main thread right after Viber's own send or reaction method ran.
 static void afterOwnSend(id sender) {
@@ -455,7 +455,7 @@ static int hookReply(void) {
     return n;
 }
 
-#pragma mark Chat names (Seen exceptions… screen only)
+#pragma mark Chat names (Seen Exceptions… screen only)
 
 static __weak id gDB;   // ViberLegacyDBManager
 static IMP oDBServices, oDBMantle;
@@ -493,7 +493,7 @@ static NSString *chatName(NSString *key, id uid) {
 
 #pragma mark Chat info switch
 
-// "Always send seen for this chat" (Don't send seen on) or "Never send seen for this chat"
+// "Always Send Seen for This Chat" (Don't Send Seen on) or "Never Send Seen for This Chat"
 // (off), shown as the footer of Viber's chat info table. Viber's own footer, if any, is kept
 // above it.
 @interface USeenChatSwitch : UIView
@@ -548,8 +548,8 @@ static NSString *chatName(NSString *key, id uid) {
 
 - (void)refresh {
     BOOL always = UPref(@"priv.seen");
-    NSString *t = always ? @"Always send seen for this chat" : @"Never send seen for this chat";
-    NSString *d = always ? @"Unslop sends seen receipts here even with Don't send seen on."
+    NSString *t = always ? @"Always Send Seen for This Chat" : @"Never Send Seen for This Chat";
+    NSString *d = always ? @"Unslop sends seen receipts here even with Don't Send Seen on."
                          : @"Unslop never sends seen receipts in this chat.";
     if (![_title.text isEqual:t]) _title.text = t;
     if (![_detail.text isEqual:d]) _detail.text = d;
@@ -664,7 +664,7 @@ static int hookChatInfo(void) {
     });
 }
 
-#pragma mark Seen exceptions… screen
+#pragma mark Seen Exceptions… screen
 
 @interface USeenExceptionsVC : UITableViewController
 @property (nonatomic, strong) NSArray<NSArray<NSDictionary *> *> *rows;   // per list: @{key, name}
@@ -675,7 +675,7 @@ static int hookChatInfo(void) {
 + (NSArray<NSString *> *)lists { return @[kSeenAlways, kSeenNever]; }
 
 - (instancetype)init {
-    if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) self.title = @"Seen exceptions";
+    if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) self.title = @"Seen Exceptions";
     return self;
 }
 
@@ -706,12 +706,12 @@ static int hookChatInfo(void) {
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return MAX(self.rows[s].count, 1); }
 
 - (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s {
-    return s == 0 ? @"Always send seen" : @"Never send seen";
+    return s == 0 ? @"Always Send Seen" : @"Never Send Seen";
 }
 
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
-    if (s == 0) return @"Used while Don't send seen is on.";
-    return @"Used while Don't send seen is off. To add a chat, open it, tap its name at the top, choose "
+    if (s == 0) return @"Used while Don't Send Seen is on.";
+    return @"Used while Don't Send Seen is off. To add a chat, open it, tap its name at the top, choose "
            "Chat Info & Settings and use the switch at the bottom.";
 }
 
@@ -751,7 +751,7 @@ static int hookChatInfo(void) {
 UIViewController *USeenExceptionsController(void) { return USeenExceptionsVC.new; }
 
 
-#pragma mark - Allow screenshots
+#pragma mark - Allow Screenshots
 
 // In disappearing-message (secret) chats Viber tells the other person when you take a
 // screenshot or record the screen. The chat screen observes the system screenshot

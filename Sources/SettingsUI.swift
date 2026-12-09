@@ -88,12 +88,13 @@ private struct Screen: UIViewControllerRepresentable {
 private struct Tile: View {
     let symbol: String
     let tint: Color
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 29
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: 15, weight: .semibold))
+            .font(.system(size: side * 0.52, weight: .semibold))
             .foregroundStyle(.white)
-            .frame(width: 29, height: 29)
-            .background(tint.gradient, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .frame(width: side, height: side)
+            .background(tint.gradient, in: RoundedRectangle(cornerRadius: side * 0.24, style: .continuous))
     }
 }
 
@@ -145,10 +146,10 @@ private struct Page: View {
             if UStageRestore(url, &err) {
                 askRestore = true
             } else {
-                failure = ("Cannot restore", err?.localizedDescription ?? "Unknown error")
+                failure = ("Can't Restore Backup", err?.localizedDescription ?? "An unknown error occurred.")
             }
         }
-        .alert("Restore chats?", isPresented: $askRestore) {
+        .alert("Restore Chats?", isPresented: $askRestore) {
             Button("Cancel", role: .cancel) {
                 let pending = NSHomeDirectory() + "/Library/UnslopPending/restore.unslopbak"
                 try? FileManager.default.removeItem(atPath: pending)
@@ -253,7 +254,7 @@ private struct Page: View {
             DispatchQueue.main.async {
                 backingUp = false
                 guard let url else {
-                    failure = ("Backup failed", err?.localizedDescription ?? "Unknown error")
+                    failure = ("Backup Failed", err?.localizedDescription ?? "An unknown error occurred.")
                     return
                 }
                 // The system share sheet: Files, iCloud Drive, AirDrop.
@@ -274,12 +275,8 @@ private struct AccentPage: View {
     }
 
     private var custom: Binding<Color> {
-        Binding(get: {
-            let id = store.accentID
-            return Color(uiColor: UAccentColorFor(id.hasPrefix("#") ? id : "viber"))
-        }, set: { color in
-            if let hex = hexOf(UIColor(color)) { store.setAccent(hex) }
-        })
+        Binding(get: { Color(uiColor: savedColor(store.accentID.hasPrefix("#") ? store.accentID : "viber")) },
+                set: { color in if let hex = hexOf(UIColor(color)) { store.setAccent(hex) } })
     }
 
     var body: some View {
@@ -342,7 +339,7 @@ private struct SwitchColorPage: View {
     }
 
     private var custom: Binding<Color> {
-        Binding(get: { Color(uiColor: USwitchColor()) },
+        Binding(get: { Color(uiColor: savedColor(store.switchID == "accent" ? store.accentID : store.switchID)) },
                 set: { color in if let hex = hexOf(UIColor(color)) { store.setSwitch(hex) } })
     }
 
@@ -396,6 +393,13 @@ private struct SwitchColorPage: View {
             }
         }
     }
+}
+
+/// The color of a saved choice as it was saved, which is what a color picker edits: with
+/// Increase Contrast UAccentColorFor gives a darker or lighter shade, and a picker opened on
+/// that would save the shade in place of the chosen color.
+private func savedColor(_ id: String) -> UIColor {
+    UAccentColorFor(id).resolvedColor(with: UITraitCollection(accessibilityContrast: .normal))
 }
 
 private func hexOf(_ c: UIColor) -> String? {

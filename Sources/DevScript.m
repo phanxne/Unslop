@@ -4,19 +4,31 @@
 //   wait:S        pause S seconds
 //   tab:N         select tab N
 //   snap:NAME     save the screen to Library/Caches/unslop-snap-NAME.png
-//   calls:CMD     Native calls: filter=All|Missed|Viber|Viber Out, contacts, recents
-//   more:CMD      Native settings tab: open=<row title>, profile (view only), back
-//   chats:CMD     Native chat list: rows (count and timing only), scroll=Y
+//   calls:CMD     Native Calls: filter=All|Missed|Viber|Viber Out, contacts, recents
+//   more:CMD      Native Settings Tab: open=<row title>, profile (view only), back
+//   chats:CMD     Native Chat List: rows (count and timing only), scroll=Y
 //   row:TITLE     open the row with this title in the top screen's table (navigation rows only)
 //   pop           go back one screen
-//   toggle:T=on|off  Native settings pages: flip the switch of row T (local settings only)
+//   info          open the open chat's info, as a tap on its title does (view only)
+//   toggle:T=on|off  Native Settings Pages: flip the switch of row T (local settings only)
 //   state:T       log the switch state of row T as Viber's own page has it
 //   footlink:T    open the link in the description under row T (view only)
 //   pick:T        open row T through the native settings page (as a tap in it does)
 //   rows          log the rows the native settings page reads (titles and kinds only)
 //   langreset     drop the app's own language override (follow the phone's language again)
-// Nothing here taps rows, calls, sends or edits anything.
+//   unslop        open Unslop's own settings as a sheet, as its settings button does (view only)
+//   conv:CMD      Native Conversation: see UTranscriptDev in Transcript.m
+//   attach:CMD    + menu and sticker sheet: see UAttachDev in Attach.m
+//   alert:TITLE   answer a shown alert with button TITLE
+// Steps never call, react, forward or edit the profile. The few that type, send or run a message
+// action (conv:type=, conv:send, conv:act=, attach:select=, attach:tapsticker) work only while My
+// Notes is the open chat (UDevMyNotesChat in Chats.m), and so does alert: for any answer other
+// than the harmless ones in safeAnswer below.
+// Launch argument -unslop.devstyle light|dark (with or without a script): forces that appearance
+// on every window of the app for this launch only, also on windows made later and when the app
+// sets its own style. Launch arguments are not saved; the phone's setting is not touched.
 #import <objc/message.h>
+#import <objc/runtime.h>
 #import "Unslop.h"
 
 static UIWindow *keyWindow(void) {
@@ -126,6 +138,7 @@ static void run(NSArray<NSString *> *steps, NSUInteger i) {
     else if ([op isEqual:@"row"]) openRow(arg);
     else if ([op isEqual:@"chats"]) UChatsDev(arg);
     else if ([op isEqual:@"attach"]) UAttachDev(arg);
+    else if ([op isEqual:@"conv"]) UTranscriptDev(arg);
     else if ([op isEqual:@"toggle"]) toggleRow(arg, YES);
     else if ([op isEqual:@"state"]) toggleRow(arg, NO);
     else if ([op isEqual:@"footlink"]) {
@@ -133,8 +146,13 @@ static void run(NSArray<NSString *> *steps, NSUInteger i) {
             if ([r[@"title"] isEqual:arg]) { UDevLog([NSString stringWithFormat:@"devscript: link %@", sec[@"footerLink"]]); USettingsPageFooterLink(topVC(), [sec[@"section"] integerValue]); }
     }
     else if ([op isEqual:@"alert"]) {   // answers a shown alert with the named button
+        static NSSet *safeAnswer;   // answers that can't send, call or change anything
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{ safeAnswer = [NSSet setWithArray:@[@"Cancel", @"OK", @"Not Now", @"Close", @"Later", @"Don't Allow", @"Turn Unslop back on"]]; });
+        BOOL allowed = [safeAnswer containsObject:arg] || UDevInMyNotes();
+        if (!allowed) UDevLog([NSString stringWithFormat:@"devscript: alert %@ refused outside My Notes", arg]);
         UIAlertAction *hit = nil; UIViewController *shown = nil;
-        for (UIScene *sc in UIApplication.sharedApplication.connectedScenes) if ([sc isKindOfClass:UIWindowScene.class])
+        if (allowed) for (UIScene *sc in UIApplication.sharedApplication.connectedScenes) if ([sc isKindOfClass:UIWindowScene.class])
             for (UIWindow *w in ((UIWindowScene *)sc).windows) {
                 for (UIViewController *p = w.rootViewController.presentedViewController; p; p = p.presentedViewController)
                     if ([p isKindOfClass:UIAlertController.class])
@@ -142,7 +160,7 @@ static void run(NSArray<NSString *> *steps, NSUInteger i) {
             }
         void (^h)(UIAlertAction *) = hit ? [hit valueForKey:@"handler"] : nil;
         if (hit) [shown dismissViewControllerAnimated:YES completion:^{ if (h) h(hit); }];
-        UDevLog(hit ? [NSString stringWithFormat:@"devscript: alert %@", arg] : @"devscript: no such alert");
+        if (allowed) UDevLog(hit ? [NSString stringWithFormat:@"devscript: alert %@", arg] : @"devscript: no such alert");
     }
     else if ([op isEqual:@"pick"]) {
         for (NSDictionary *sec in USettingsPageSections(topVC())) for (NSDictionary *r in sec[@"rows"])
@@ -162,7 +180,14 @@ static void run(NSArray<NSString *> *steps, NSUInteger i) {
         [d removeObjectForKey:@"AppleLanguages"];
         [d synchronize];
     }
+    else if ([op isEqual:@"unslop"]) UPresentSettings();
     else if ([op isEqual:@"pop"]) [topVC().navigationController popViewControllerAnimated:NO];
+    else if ([op isEqual:@"info"]) {   // opens the open chat's info, as a tap on its title does (view only)
+        UIViewController *t = topVC();
+        SEL s = NSSelectorFromString(@"handleNavigationTitleViewTap");
+        if ([t isKindOfClass:NSClassFromString(@"VIBConversationDetailVC")] && [t respondsToSelector:s]) ((void (*)(id, SEL))objc_msgSend)(t, s);
+        else UDevLog(@"devscript: info needs an open chat");
+    }
     UIViewController *shown = tabs(keyWindow().rootViewController).presentedViewController;
     if ([shown isKindOfClass:UINavigationController.class]) shown = ((UINavigationController *)shown).topViewController;
     UDevLog([NSString stringWithFormat:@"devscript: %@ top=%@%@", step, NSStringFromClass(topVC().class),
@@ -170,7 +195,40 @@ static void run(NSArray<NSString *> *steps, NSUInteger i) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ run(steps, i + 1); });
 }
 
+// -unslop.devstyle light|dark: the appearance of every window for this launch only.
+static UIUserInterfaceStyle gDevStyle;
+
+static void styleWindow(UIWindow *w) {
+    if (w.overrideUserInterfaceStyle != gDevStyle) w.overrideUserInterfaceStyle = gDevStyle;
+}
+
+static void installDevStyle(void) {
+    NSString *name = [NSUserDefaults.standardUserDefaults stringForKey:@"unslop.devstyle"];
+    gDevStyle = [name isEqual:@"light"] ? UIUserInterfaceStyleLight : [name isEqual:@"dark"] ? UIUserInterfaceStyleDark : UIUserInterfaceStyleUnspecified;
+    if (gDevStyle == UIUserInterfaceStyleUnspecified) return;
+    // The app's own theme sets a window's style too: every later setting keeps the forced one.
+    SEL sel = @selector(setOverrideUserInterfaceStyle:);
+    Method m = class_getInstanceMethod(UIWindow.class, sel);
+    void (*set)(id, SEL, UIUserInterfaceStyle) = (void (*)(id, SEL, UIUserInterfaceStyle))method_getImplementation(m);
+    UReplace(UIWindow.class, sel, NO, ^(UIWindow *w, UIUserInterfaceStyle style) {
+        if (style != gDevStyle) UDevLog([NSString stringWithFormat:@"devstyle: %@ asked for style %ld, kept %@", NSStringFromClass(w.class), (long)style, name]);
+        set(w, sel, gDevStyle);
+    });
+    void (^all)(NSNotification *) = ^(NSNotification *n) {
+        for (UIScene *sc in UIApplication.sharedApplication.connectedScenes)
+            if ([sc isKindOfClass:UIWindowScene.class]) for (UIWindow *w in ((UIWindowScene *)sc).windows) styleWindow(w);
+    };
+    NSNotificationCenter *nc = NSNotificationCenter.defaultCenter;
+    [nc addObserverForName:UIApplicationDidFinishLaunchingNotification object:nil queue:nil usingBlock:all];
+    [nc addObserverForName:UISceneDidActivateNotification object:nil queue:nil usingBlock:all];
+    [nc addObserverForName:UIWindowDidBecomeVisibleNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
+        if ([n.object isKindOfClass:UIWindow.class]) styleWindow(n.object);
+    }];
+    UDevLog([NSString stringWithFormat:@"devstyle: %@ on every window", name]);
+}
+
 void UInstallDevScript(void) {
+    installDevStyle();
     NSString *script = [NSUserDefaults.standardUserDefaults stringForKey:@"unslop.devscript"];
     if (!script.length) return;
     NSArray *steps = [script componentsSeparatedByString:@";"];

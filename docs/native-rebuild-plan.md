@@ -17,15 +17,15 @@ Viber's data. Restyling Viber's views is not enough.
   server rules Viber's.
 - **Shared parts** live in one Swift file: monogram avatars, Contacts-style action buttons,
   Settings-style rows and tiles, the switch color, and accessibility helpers.
-- **One switch per screen** under Appearance while it is being built ("Native chat info",
-  "Native calls", ...), so a screen can be turned off without losing the rest. The switches
-  fold into Native look and Native chat once each screen works on the device.
+- **One switch per screen** under Appearance while it is being built ("Native Chat Info",
+  "Native Calls", ...), so a screen can be turned off without losing the rest. The switches
+  fold into Native Look and Native Chat once each screen works on the device.
 - **Discovery first.** For each screen: `-unslop.uidump` and `-unslop.uitree` for its views,
   the controller's methods and its data source for the model, before writing any UI.
 
 ## Phase 0: Critical fixes on today's screens
 
-1. **Glass off the content layer.** Native chat hides the forward and like circles beside
+1. **Glass off the content layer.** Native Chat hides the forward and like circles beside
    media, as Messages has none; forwarding and reacting stay in the message menu. Remove the
    `MessageViewForwardIcon` and side action glass from `Buttons.m`.
 2. **Scroll edge effect.** Find what blocks the system top edge effect on Chats, chat info,
@@ -40,14 +40,14 @@ Viber's data. Restyling Viber's views is not enough.
    largest accessibility size and fix clipping in Viber's fixed-height cells.
 5. **Monochrome.** Back chevron, bar glyphs, subtitles and icons in label colors; accent only
    for send, the unread dot, the selected tab, links and selection. New setting
-   Appearance > "Switch color", default system green, applied to every `UISwitch` and other
+   Appearance > "Switch Color", default system green, applied to every `UISwitch` and other
    action colors. The More tab badge shows a count or nothing.
 
 Item 5 of the review (small unlabeled chat info buttons) is fixed by phase 1 instead of on
 Viber's view.
 
 *Done (2026-12-06):* forward shortcut and empty reaction hearts hidden, banner-only glass;
-Switch color; label-colored back chevrons (Viber's back picture dropped), bar glyphs, plain
+Switch Color; label-colored back chevrons (Viber's back picture dropped), bar glyphs, plain
 icons and non-control accent text; badge as a number or nothing; Dynamic Type through
 `UIFontMetrics` for every fixed size from the app's own code (Viber already scales some fonts
 itself, so those are passed through unscaled first, or UIKit throws); each screen's main list
@@ -142,13 +142,42 @@ messages. Times stay inside bubbles. Reactions are tapback badges, "Edited" sits
 bubble, "Forwarded" is a small gray label above it, delivery status shows only under the last
 sent message. The message menu stays the system context menu. Sending, the field and the
 + menu keep calling Viber. Tested only in My Notes and the ChatGPT chat; real chats only
-viewed, with Confirm send on.
+viewed, with Confirm Sending Messages on.
+
+*In progress (2026-12-09):* on a signed-in device the transcript shows text, photos, videos,
+voice messages, files, stickers, large emoji, replies, tapbacks and link cards, with day
+headers, sender names, Forwarded and Edited, and the status under the last sent message, also
+at the largest text sizes. `Transcript.m` reads each message through the chat's data controller
+(`mvdForIndexPath:` gives Viber's message view data, with its reply metadata, reactions view
+model and URL preview data) and watches Viber's list for updates and inset changes;
+`TranscriptUI.swift` draws a plain `UICollectionView` list of SwiftUI rows right above Viber's
+list, which stays underneath to load and send. Only taps that open something (media, files,
+voice messages, link cards, locations) go to Viber's message view (`handleTapAtPoint:` inside
+the bubble, or at the play button for voice messages); the chat's `PTTPlayer:didChangeState:`
+callback tells the transcript what is playing. The menu is the one Viber's list delegate gives for the cell, asked at the bubble's
+center and shown as the system context menu. Left: the Sending and Sent states, reactions
+other than the heart, the bubble-only lift under the menu, hearing VoiceOver, polls, location
+and contact messages, loading older messages, opening at the first unread message, and a file
+viewer with download progress.
 
 ## Phase 7: Accessibility and polish pass
 
 Every screen in light mode, with Reduce Transparency, Increase Contrast, Bold Text, the
 largest text size and VoiceOver. Remaining Medium items: capitalization, titles, separators,
 monogram avatars everywhere.
+
+*In progress (2026-12-09):* done: Title Case for Unslop's own settings (every switch and action
+row, the Seen Exceptions screen, the backup and settings import/export alerts), the tab bar
+editor and the + menu's items; accent helpers in `Theme.m` (Apple's Increase Contrast values, a
+text-safe shade at 4.5:1, white or black content on accent fills); the Contacts monogram
+(`Monogram.swift`) in Chats, chat info, Calls and the Settings tab; VoiceOver actions, a
+"Verified" label and a capped picture size in the chat list; two-column buttons, a header and
+one shared media element in chat info; four icons a row in the tab icon picker at accessibility
+sizes; a light mode pass on a signed-in device over Chats, search, conversations, the sticker
+sheet, chat info, Calls and Settings (tab icons, microphone, placeholders, chat info buttons,
+received bubbles and the selected tab on Yellow fixed). Left: device passes with Reduce
+Transparency, Increase Contrast and Bold Text; listening to every screen with VoiceOver; the remaining capitalization and
+separator fixes.
 
 ## For every step
 

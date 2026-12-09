@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native chat: message bubbles shaped like Messages. Every bubble has 18 pt continuous
+// Native Chat: message bubbles shaped like Messages. Every bubble has 18 pt continuous
 // corners, and the last bubble of a run from the same side has a tail at its bottom outer
 // corner, in the bubble's own color.
 //
@@ -101,6 +101,11 @@ static void shape(UIView *mv) {
 
     CAShapeLayer *tail = objc_getAssociatedObject(mv, kTailKey);
     UIColor *fill = fillOf(b);
+    // Viber's light theme has white received bubbles, which its border set off from the chat;
+    // without the border they take Messages' light gray.
+    CGFloat sat = 0, bright = 0;
+    if (fill && !isOutgoing(mv) && [fill getHue:NULL saturation:&sat brightness:&bright alpha:NULL] && sat < 0.02 && bright > 0.96)
+        b.backgroundColor = fill = [UIColor colorWithWhite:0.91 alpha:1];
     BOOL want = fill && [objc_getAssociatedObject(mv, kLastKey) boolValue] && !b.hidden && b.alpha > 0.01;
     if (!want) { tail.hidden = YES; return; }
     if (!tail) {

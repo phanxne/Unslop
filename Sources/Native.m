@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native look, part two: SF fonts and SF Symbols in place of Viber's own fonts and icons.
+// Native Look, part two: SF fonts and SF Symbols in place of Viber's own fonts and icons.
 //
 // Fonts: any font Viber asks for by name becomes the system font (SF Pro) at the same size
 // and weight; monospaced fonts become SF Mono. Emoji and icon fonts are left alone.
@@ -441,7 +441,7 @@ static char kSourceKey; // the name of the Viber icon an image replaces
 static char kBackedKey; // that icon was a glyph on a colored shape, which the replacement keeps
 
 // The Viber icon a replacement image stands for, so code that recognizes rows by their
-// icon (Hide.m) still does when Native look has swapped the icon.
+// icon (Hide.m) still does when Native Look has swapped the icon.
 NSString *UImageSourceName(UIImage *img) {
     return img ? objc_getAssociatedObject(img, &kSourceKey) : nil;
 }
@@ -502,6 +502,12 @@ UIImage *UTileImage(NSString *spec, CGFloat side) {
 // 24x7 More tab dots).
 static UIImage *symbolImage(NSString *spec, UIImage *orig) {
     CGSize box = orig.size;
+    // "~symbol": the system's gray in light and dark, for icons whose one picture is white.
+    if ([spec hasPrefix:@"~"]) {
+        UIImageSymbolConfiguration *c = [UIImageSymbolConfiguration configurationWithPointSize:MIN(box.width, box.height) * 0.8];
+        return [[UIImage systemImageNamed:[spec substringFromIndex:1] withConfiguration:c] imageWithTintColor:UIColor.secondaryLabelColor
+                                                                                                 renderingMode:UIImageRenderingModeAlwaysOriginal];
+    }
     BOOL fit = [spec hasPrefix:@"^"];
     BOOL plain = fit || [spec hasPrefix:@"="];
     NSString *symbol = plain ? [spec substringFromIndex:1] : spec;
@@ -613,7 +619,7 @@ static UIImage *nativeIcon(NSString *name, UIImage *orig) {
     return out;
 }
 
-// The plain system symbol a Native look image stands for, unsized, for places that size
+// The plain system symbol a Native Look image stands for, unsized, for places that size
 // symbols themselves (bar buttons), taking the bar's tint. Nil for tiles, glyphs on a
 // shape and fixed canvases.
 UIImage *UPlainSymbolFor(UIImage *img) {
@@ -621,7 +627,7 @@ UIImage *UPlainSymbolFor(UIImage *img) {
     NSString *name = UImageSourceName(img);
     NSString *spec = name ? SymbolMap()[name] : nil;
     if (!spec || [spec containsString:@"@"] || [spec containsString:@"|"] || [spec hasSuffix:@".vertical"]) return nil;
-    if ([spec hasPrefix:@"="] || [spec hasPrefix:@"^"]) spec = [spec substringFromIndex:1];
+    if ([spec hasPrefix:@"="] || [spec hasPrefix:@"^"] || [spec hasPrefix:@"~"]) spec = [spec substringFromIndex:1];
     UIImage *sym = [UIImage systemImageNamed:spec];
     if (sym) objc_setAssociatedObject(sym, &kSourceKey, name, OBJC_ASSOCIATION_COPY_NONATOMIC);
     return sym;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native look: the folder chips above Viber's chat list give way to a filter menu in the
+// Native Look: the folder chips above Viber's chat list give way to a filter menu in the
 // navigation bar, as in Messages and Mail. The chips stay where Viber put them, hidden, and
 // still do the work: picking a folder in the menu selects its chip. The folder in use shows
 // as the subtitle under "Chats".

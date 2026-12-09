@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Clean up hides: Hide ChatGPT, Hide Viber Dating, Hide Viber Out, Hide Viber Plus,
-// Hide Viber eSIM, Hide Business Account, Hide call buttons, Hide camera button and
-// Skip profile prompt. Also removes the
-// sponsored row on the More screen (Remove ads).
+// Hide Viber eSIM, Hide Business Account, Hide Call Buttons, Hide Camera Button and
+// Skip Profile Prompt. Also removes the
+// sponsored row on the More screen (Remove Ads).
 //
 // Wherever Viber asks an Objective-C visible object whether a feature is available,
 // that answer is turned off, so the screen is built without it. Rows that only exist
@@ -225,7 +225,7 @@ static void collectImages(UIView *v, NSMutableString *out, int depth) {
                 id n = [img.imageAsset valueForKey:@"assetName"];
                 if ([n isKindOfClass:NSString.class]) [out appendFormat:@"%@ ", n];
             } @catch (NSException *e) {}
-            // Native look swaps icons for SF Symbols and tiles; those carry the old name.
+            // Native Look swaps icons for SF Symbols and tiles; those carry the old name.
             NSString *src = UImageSourceName(img);
             if (src) [out appendFormat:@"%@ ", src];
             [out appendFormat:@"%@ ", img.description];
@@ -280,7 +280,7 @@ static BOOL hideMoreCell(UITableViewCell *c) {
     return NO;
 }
 
-// For Native settings tab (More.m): the same rows stay out of its list.
+// For Native Settings Tab (More.m): the same rows stay out of its list.
 BOOL UHideMoreCell(UITableViewCell *c) { return hideMoreCell(c); }
 
 // Viber's own Settings screen: the Viber Plus, Viber Dating and ChatGPT entries.
@@ -424,7 +424,7 @@ static BOOL onMoreScreen(UIView *v) {
     return NO;
 }
 
-// Braze marketing banners: all of them with Remove promos; with Hide ChatGPT, the
+// Braze marketing banners: all of them with Remove Promos; with Hide ChatGPT, the
 // one on the More screen ("Make the most of ChatGPT in Viber" / Connect).
 static BOOL suppressBraze(UIView *b, UIView *newSuperview, UTable kind) {
     if (UPref(@"promos")) return YES;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native calls: the Calls tab as the Phone app's recents, drawn by CallsUI.swift.
+// Native Calls: the Calls tab as the Phone app's recents, drawn by CallsUI.swift.
 //
 // Viber's Calls controller stays with both of its lists. Unslop shows Viber's Recent list
 // first, covers it with a stock list of the same calls and forwards every action: a row (or

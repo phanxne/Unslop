@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native chat: the message field as in Messages. Viber's blurred bar behind the field goes,
+// Native Chat: the message field as in Messages. Viber's blurred bar behind the field goes,
 // the text area becomes a Liquid Glass capsule, and the attachment button a glass circle
 // with a plus. Viber still builds, sizes and runs the field; this only changes what is
 // drawn behind its views.
@@ -124,8 +124,8 @@ static void restyleSend(UIView *field, UITextView *text) {
         CGFloat ga = typing ? 1 : 0;
         if (g.alpha != ga) g.alpha = ga;
         circleUnder(g, kCircle, visible && !typing);
-        UIColor *tint = typing ? UIColor.whiteColor : UIColor.labelColor;
-        if (button && ![button.tintColor isEqual:tint]) button.tintColor = tint;
+        UIColor *tint = typing ? UOnAccentColor() : UIColor.labelColor;
+        if (button) button.tintColor = tint;
         UIImageView *iv = button.imageView;
         if (iv.image && iv.image.renderingMode != UIImageRenderingModeAlwaysTemplate)
             [button setImage:[iv.image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] forState:UIControlStateNormal];
@@ -162,6 +162,11 @@ static void restyle(UIView *field) {
 
     UITextView *text = (UITextView *)find(field, gTextField);
     if (text) glassCapsule(field, text);
+    // The placeholder shrinks to fit instead of being cut at the largest text sizes.
+    for (UILabel *l in text.subviews) if ([l isKindOfClass:UILabel.class] && !l.adjustsFontSizeToFitWidth) {
+        l.adjustsFontSizeToFitWidth = YES;
+        l.minimumScaleFactor = 0.4;
+    }
     // The attachment button: a glass circle behind its plus.
     UIView *plus = find(field, gOption);
     if (plus && [plus convertPoint:CGPointZero toView:field].x <= 40) {
@@ -169,6 +174,22 @@ static void restyle(UIView *field) {
         spacePlus(field, plus);
     }
     if ([text isKindOfClass:UITextView.class]) restyleSend(field, text);
+}
+
+// Viber gives the send button a new picture, drawn in its theme's color, when the field's
+// state or the appearance changes: it takes the button's tint instead, so the microphone is
+// never white on the light glass.
+static void hookSendImage(void) {
+    Class send = NSClassFromString(@"VIBSendMessageButton");
+    SEL s = @selector(setImage:forState:);
+    Method m = class_getInstanceMethod(UIButton.class, s);
+    if (!send || !m) return;
+    void (*orig)(id, SEL, UIImage *, UIControlState) = (void *)method_getImplementation(m);
+    method_setImplementation(m, imp_implementationWithBlock(^(UIButton *b, UIImage *img, UIControlState st) {
+        if (img && img.renderingMode != UIImageRenderingModeAlwaysTemplate && [b.superview isKindOfClass:send])
+            img = [img imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+        orig(b, s, img, st);
+    }));
 }
 
 void UInstallGlassInput(void) {
@@ -196,5 +217,6 @@ void UInstallGlassInput(void) {
         UIView *f = ancestor(n.object, field);
         if (f) restyle(f);
     }];
+    hookSendImage();
     ULOG(@"input: glass field on");
 }

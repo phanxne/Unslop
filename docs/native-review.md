@@ -1,6 +1,6 @@
 # Native design review (2026-12-06)
 
-Strict review of Viber 29.6.0 with Unslop's Native look and Native chat on, against Apple's
+Strict review of Viber 29.6.0 with Unslop's Native Look and Native Chat on, against Apple's
 Human Interface Guidelines (iOS 26/27, Liquid Glass). Walked on a signed-in iPhone 11, dark
 appearance: Chats, a conversation, chat info, the header menu, the attachment drawer, Calls,
 Explore, More, Settings, Privacy and Unslop's own settings.
@@ -25,7 +25,7 @@ kinds of chevrons, two switch colors, two icon tile shapes and accent color on t
    back up. `tab-bars.md`: "A person can exit the minimized state by tapping a tab or scrolling to
    the top of the view." The tabs also stop being reachable by their labels for accessibility while
    in this state.
-4. **Text does not follow Dynamic Type.** Native look maps Viber's fonts to SF at fixed sizes, so
+4. **Text does not follow Dynamic Type.** Native Look maps Viber's fonts to SF at fixed sizes, so
    no text scales with the system text size (not yet tested at the largest sizes).
    `typography.md`, `accessibility.md`. Fix: map Viber's sizes to the nearest text style and scale
    with `UIFontMetrics`.

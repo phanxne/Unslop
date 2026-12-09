@@ -66,42 +66,59 @@ UIImage *UKeepImageColors(UIImage *img);   // never recolored by System accent
 void UInstallHide(void);
 void UInstallConfirm(void);
 void UInstallPrivacy(void);
-UIViewController *USeenExceptionsController(void);   // "Seen exceptions…" screen (Privacy.m)
+UIViewController *USeenExceptionsController(void);   // "Seen Exceptions…" screen (Privacy.m)
 
-// Keep deleted messages, edit history and disappearing messages (History.m).
+// Keep Deleted Messages, Keep Edit History and Keep Disappearing Messages (History.m).
 void UInstallHistory(void);
 
-// Export settings… / Import settings… (PrefsIO.m).
+// Export Settings… / Import Settings… (PrefsIO.m).
 void UExportSettings(UIViewController *from);
 void UImportSettings(UIViewController *from);
 
-// Native look.
+// Native Look.
 void UInstallTheme(void);
-void UInstallNativeLists(void);  // inset grouped lists like iOS Settings (Lists.m), part of Native look
-void UInstallFolderMenu(void);   // Native look: folder chips become a filter menu
-void UInstallMessagesRows(void);  // Native look: chat list rows laid out like Messages
+void UInstallNativeLists(void);  // inset grouped lists like iOS Settings (Lists.m), part of Native Look
+void UInstallFolderMenu(void);   // Native Look: folder chips become a filter menu
+void UInstallMessagesRows(void);  // Native Look: chat list rows laid out like Messages
 void UMessagesRowLayout(UITableViewCell *cell);
-void UInstallMessagesBubbles(void);  // Native chat: bubble corners and tails as in Messages
-void UInstallAttachMenu(void);       // Native chat: + menu with the system pickers
+void UInstallMessagesBubbles(void);  // Native Chat: bubble corners and tails as in Messages
+void UInstallAttachMenu(void);       // Native Chat: + menu with the system pickers
 void UAttachDev(NSString *cmd);
 extern NSString *UDevOpenedChat;
-void UInstallGlassInput(void);       // Native chat: glass message field and + button
-void UInstallChatChrome(void);       // Native chat: plain day headers, glass jump button
-void UInstallNativeButtons(void);   // Native look: system camera symbol, Viber's buttons on glass (Buttons.m)
-void UInstallNativeAssets(void);   // SF fonts and SF Symbols (Native.m), part of Native look
+BOOL UDevInMyNotes(void);   // dev scripts: My Notes is the chat on top, opened by the script
+UIViewController *UDevMyNotesChat(void);   // that My Notes screen, or nil: gated dev ops act on it only
+void UTranscriptDev(NSString *cmd);
+void UInstallTranscript(void);                 // Native Conversation: SwiftUI transcript over Viber's list
+NSArray<NSDictionary *> *UTranscriptRows(UIViewController *chat);
+// Both check that the message at section/item is still the one with uid, and act on nothing otherwise.
+void UTranscriptSelect(UIViewController *chat, NSInteger section, NSInteger item, NSString *uid, CGFloat fy);   // fy: 0 top of the bubble, 1 bottom
+void UTranscriptViberToEnd(UIViewController *chat);
+NSDictionary *UTranscriptViberPosition(UIViewController *chat);   // Viber's list: top visible message, atEnd
+UIScrollView *UTranscriptViberList(UIViewController *chat);
+void UTranscriptMenuEvent(UIViewController *chat, UIContextMenuConfiguration *config, id animator, BOOL shown);
+UIContextMenuConfiguration *UTranscriptMenu(UIViewController *chat, NSInteger section, NSInteger item, NSString *uid);
+void UTranscriptLoadOlder(UIViewController *chat);
+extern NSString *const UTranscriptChangedNotification;
+void UInstallGlassInput(void);       // Native Chat: glass message field and + button
+void UInstallChatChrome(void);       // Native Chat: plain day headers, glass jump button
+void UInstallNativeButtons(void);   // Native Look: system camera symbol, Viber's buttons on glass (Buttons.m)
+void UInstallNativeAssets(void);   // SF fonts and SF Symbols (Native.m), part of Native Look
 NSDictionary<NSString *, NSString *> *USymbolTable(void);   // the bulk of the icon map (Symbols.m)
-NSString *UImageSourceName(UIImage *img);   // the Viber icon a Native look image replaced, or nil
+NSString *UImageSourceName(UIImage *img);   // the Viber icon a Native Look image replaced, or nil
 UIImage *UPlainSymbolFor(UIImage *img);    // that icon's system symbol, unsized (bar buttons), or nil
-UIFont *UScaledFont(UIFont *f);   // Native look: a fixed-size font scaled with Dynamic Type
+UIFont *UScaledFont(UIFont *f);   // Native Look: a fixed-size font scaled with Dynamic Type
 UIImage *UTileImage(NSString *spec, CGFloat side);   // "symbol@color": an iOS Settings icon tile
-// Accent color: "viber" (unchanged), a preset ID ("blue", "indigo", ...) or "#RRGGBB".
+// Accent Color: "viber" (unchanged), a preset ID ("blue", "indigo", ...) or "#RRGGBB".
 NSString *UAccentID(void);
 NSArray<NSArray *> *UAccentPresets(void);   // @[id, name, UIColor], Viber first
-UIColor *UAccentColorFor(NSString *accentID);
-NSString *USwitchID(void);    // Appearance > Switch color: "green" by default, "accent", a preset or "#RRGGBB"
+UIColor *UAccentColorFor(NSString *accentID);   // dynamic; follows Increase Contrast
+UIColor *UAccentTextColor(void);   // the accent as text or a small indicator: 4.5:1 on grouped backgrounds
+UIColor *UOnAccentColor(void);     // content on an accent fill: white unless the accent is very light (under 2:1), as in Messages
+BOOL UAccentPrefersDarkContent(void);   // UOnAccentColor is black in light or dark mode
+NSString *USwitchID(void);    // Appearance > Switch Color: "green" by default, "accent", a preset or "#RRGGBB"
 UIColor *USwitchColor(void);
 void UInstallMonochrome(void);
-void UInstallChatInfo(void);   // Native chat info: Viber's chat info as a Contacts card
+void UInstallChatInfo(void);   // Native Chat Info: Viber's chat info as a Contacts card
 // For ChatInfoUI.swift: Viber's chat info rows and header as plain values, and its actions.
 NSArray *UChatInfoSections(UIViewController *vc);   // [{title, rows: [{class, texts, icons, pictures, switch, section, row}]}]
 NSDictionary *UChatInfoHeader(UIViewController *vc);   // {name, status, avatar, actions}
@@ -111,7 +128,7 @@ void UChatInfoHeaderAction(UIViewController *vc, NSString *name);
 void UChatInfoHideViber(UIViewController *vc, UIView *card);
 extern NSString *const UChatInfoChangedNotification;
 void UWatchTable(UITableView *tv, UIViewController *owner);   // its changes post UChatInfoChangedNotification for owner
-void UInstallCalls(void);   // Native calls: the Calls tab as the Phone app's recents
+void UInstallCalls(void);   // Native Calls: the Calls tab as the Phone app's recents
 // For CallsUI.swift: Viber's recent calls and their actions.
 BOOL UCallsShowingRecents(UIViewController *calls);   // Viber's Recent segment is the one shown
 void UCallsOpen(UIViewController *calls, NSInteger section, NSInteger row);   // Viber's own row tap: call details
@@ -124,7 +141,7 @@ UIImage *UCallsAvatar(UIViewController *calls, NSInteger section, NSInteger row)
 void UCallsDev(NSString *command);   // for -unslop.devscript
 void UInstallDevScript(void);
 BOOL UHideMoreCell(UITableViewCell *c);   // a More row Unslop hides
-void UInstallMore(void);   // Native settings tab: More as the Settings app
+void UInstallMore(void);   // Native Settings Tab: More as the Settings app
 // For MoreUI.swift: Viber's More rows and profile, and their actions.
 NSArray *UMoreSections(UIViewController *more);   // [[{title, subtitle, value, icon, section, row}]]
 NSDictionary *UMoreProfile(UIViewController *more);   // {name, detail, avatar}
@@ -132,7 +149,7 @@ void UMoreSelect(UIViewController *more, NSInteger section, NSInteger row);
 void UMoreOpenProfile(UIViewController *more);
 void UMoreQR(UIViewController *more);
 void UMoreDev(NSString *command);
-void UInstallChats(void);   // Native chat list: Chats as the Messages list
+void UInstallChats(void);   // Native Chat List: Chats as the Messages list
 NSInteger UChatsCount(UIViewController *vc);
 NSDictionary *UChatsRow(UIViewController *vc, NSInteger index);   // {name, preview, date, unread, muted, verified, avatar, hidden, section, row}
 NSDictionary *UChatsLoadedAvatars(void);
@@ -143,7 +160,7 @@ void UChatsDev(NSString *command);
 void UChatsLoadMore(UIViewController *vc);
 void UChatsSearchTab(UITabBarController *t);   // after the tab layout is set
 void UChatsShowChats(void);
-void UInstallSettingsPages(void);   // Native settings pages: Viber's Settings pages as stock rows
+void UInstallSettingsPages(void);   // Native Settings Pages: Viber's Settings pages as stock rows
 NSArray *USettingsPageSections(UIViewController *vc);   // [{header, footer, rows: [{title, subtitle, value, icon, switch, enabled, section, row}]}]
 void USettingsPageSelect(UIViewController *vc, NSInteger section, NSInteger row);
 void USettingsPageToggle(UIViewController *vc, NSInteger section, NSInteger row, BOOL on);
@@ -151,6 +168,6 @@ void USettingsPageChoose(UIViewController *vc, NSInteger section, NSInteger row,
 void USettingsPageFooterLink(UIViewController *vc, NSInteger section);
 NSArray *USettingsPageExtra(UIViewController *vc);   // sections above the page's rows (Storage)
 void USettingsPageAction(UIViewController *vc, NSString *action);
-BOOL UIsAccentColor(UIColor *c);   // the accent or Viber's purple   // Native look: one switch color, monochrome bar glyphs and text
+BOOL UIsAccentColor(UIColor *c);   // the accent or Viber's purple   // Native Look: one switch color, monochrome bar glyphs and text
 NSString *UAccentNameFor(NSString *accentID);
 UIColor *UMapBubbleColor(UIColor *c);   // exposed for tests

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native look: strict monochrome, as in Apple's own apps.
+// Native Look: strict monochrome, as in Apple's own apps.
 //
-// - Switches take one color everywhere (Appearance > Switch color, system green by default),
+// - Switches take one color everywhere (Appearance > Switch Color, system green by default),
 //   Viber's and Unslop's alike.
 // - Bar button glyphs keep the label color the system gives glass bar buttons; Viber's own
 //   tints on single items are ignored (prominent items keep theirs).
@@ -130,6 +130,25 @@ static BOOL interactive(UIView *v) {
     return NO;
 }
 
+// A very light accent (Yellow) can't be read as the selected tab's label, which gets the
+// accent's text shade instead. The label's color comes inside its attributed text.
+static void hookTabLabels(void) {
+    if (!UPref(@"theme.native") || !UAccentPrefersDarkContent()) return;
+    UIColor *shade = UAccentTextColor();
+    SEL s = @selector(setAttributedText:);
+    Method m = class_getInstanceMethod(UILabel.class, s);
+    void (*orig)(id, SEL, NSAttributedString *) = (void *)method_getImplementation(m);
+    method_setImplementation(m, imp_implementationWithBlock(^(UILabel *me, NSAttributedString *t) {
+        if (t.length && [NSStringFromClass(me.class) containsString:@"_UITabButton"] &&
+            isAccent([t attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL])) {
+            NSMutableAttributedString *r = [t mutableCopy];
+            [r addAttribute:NSForegroundColorAttributeName value:shade range:NSMakeRange(0, r.length)];
+            t = r;
+        }
+        orig(me, s, t);
+    }));
+}
+
 static void hookAccentLabels(void) {
     UIColor *accent = UAccentColorFor(UAccentID());
     gViberAccent = [UAccentID() isEqual:@"viber"];
@@ -180,6 +199,7 @@ void UInstallMonochrome(void) {
     hookBarTints();
     hookNavTint();
     hookAccentLabels();
+    hookTabLabels();
     hookBadges();
     ULOG(@"monochrome: switches %@, bar tints, accent text, badges", USwitchID());
 }

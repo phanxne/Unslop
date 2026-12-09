@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native chat list: Viber's Chats list drawn as the Messages conversation list by
+// Native Chat List: Viber's Chats list drawn as the Messages conversation list by
 // ChatsUI.swift.
 //
 // Viber's Chats controller stays with its table, folders, search and bar buttons. Unslop
@@ -62,6 +62,21 @@ static NSString *plain(id label) {
     return [t stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
 }
 
+// One flat color: the empty circle Viber shows until the picture is there.
+static BOOL isBlank(UIImage *img) {
+    enum { n = 16 };
+    uint8_t px[n * n * 4] = {0};
+    CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+    CGContextRef ctx = CGBitmapContextCreate(px, n, n, 8, n * 4, rgb, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(rgb);
+    if (!ctx) return NO;
+    CGContextDrawImage(ctx, CGRectMake(0, 0, n, n), img.CGImage);
+    CGContextRelease(ctx);
+    for (int y = 4; y < 12; y++) for (int x = 4; x < 12; x++) for (int c = 0; c < 4; c++)   // inside the circle
+        if (abs(px[(y * n + x) * 4 + c] - px[(4 * n + 4) * 4 + c]) > 4) return NO;
+    return YES;
+}
+
 static UIImage *avatarOf(UITableViewCell *cell) {
     UIView *a = prop(cell, @"avatarView");
     if (![a isKindOfClass:UIView.class] || a.bounds.size.width < 8) return nil;
@@ -73,9 +88,10 @@ static UIImage *avatarOf(UITableViewCell *cell) {
         [q addObjectsFromArray:q[i].subviews];
     }
     if (!loaded) return nil;
-    return [[[UIGraphicsImageRenderer alloc] initWithBounds:a.bounds] imageWithActions:^(UIGraphicsImageRendererContext *c) {
+    UIImage *img = [[[UIGraphicsImageRenderer alloc] initWithBounds:a.bounds] imageWithActions:^(UIGraphicsImageRendererContext *c) {
         [a.layer renderInContext:c.CGContext];
     }];
+    return isBlank(img) ? nil : img;
 }
 
 // Cells read for rows Viber has not shown yet keep loading their picture; a few are kept so
@@ -188,6 +204,48 @@ void UChatsLoadMore(UIViewController *vc) {
 }
 
 NSString *UDevOpenedChat;   // the chat a dev script opened last
+static __weak UIViewController *gDevChat;   // its conversation screen, once pushed
+static NSUInteger gDevOpenCount;   // each open's number: only the latest one may set gDevChat
+
+static void devOpen(UIViewController *vc, NSDictionary *r) {
+    UDevOpenedChat = r[@"name"];
+    gDevChat = nil;
+    NSUInteger mine = ++gDevOpenCount;
+    UINavigationController *nav = vc.navigationController;
+    UIViewController *before = nav.topViewController;
+    UChatsOpen(vc, [r[@"section"] integerValue], [r[@"row"] integerValue]);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (mine != gDevOpenCount) return;   // a later open owns the gate
+        UIViewController *top = nav.topViewController;
+        if (top != before && [top isKindOfClass:NSClassFromString(@"VIBConversationDetailVC")]) gDevChat = top;
+    });
+}
+
+// Viber's own flag for the chat a conversation screen shows: 1 My Notes, 0 another chat,
+// -1 when the model can't be read (then only the name and the screen identity count).
+static int myNotesFlag(UIViewController *chat) {
+    SEL flag = NSSelectorFromString(@"isMyNotes");
+    for (NSString *key in @[@"conversation", @"conversationModel", @"currentConversation"]) {
+        if (![chat respondsToSelector:NSSelectorFromString(key)]) continue;
+        id model = nil;
+        @try { model = [chat valueForKey:key]; } @catch (id e) {}
+        if ([model respondsToSelector:flag]) return ((BOOL (*)(id, SEL))objc_msgSend)(model, flag) ? 1 : 0;
+    }
+    return -1;
+}
+
+// Dev actions that send or change messages run only in My Notes: the chat a script opened by
+// that name, while that very screen is on top and Viber's model (when readable) agrees.
+UIViewController *UDevMyNotesChat(void) {
+    UIViewController *c = gDevChat;
+    if (!c || ![UDevOpenedChat isEqual:@"My Notes"] || c.navigationController.topViewController != c || !c.view.window) return nil;
+    int flag = myNotesFlag(c);
+    static int logged = 2;
+    if (flag != logged) { logged = flag; UDevLog([NSString stringWithFormat:@"dev gate: My Notes check by %@", flag < 0 ? @"name only" : (flag ? @"Viber's model" : @"Viber's model: NOT My Notes")]); }
+    return flag == 0 ? nil : c;
+}
+
+BOOL UDevInMyNotes(void) { return UDevMyNotesChat() != nil; }
 
 #pragma mark - search tab
 
@@ -486,11 +544,19 @@ void UChatsDev(NSString *cmd) {
             [q addObjectsFromArray:v.subviews];
         }
         UDevLog(@"chats dev: no such result");
+    } else if ([cmd hasPrefix:@"openat="]) {   // opens the Nth chat in the list (view only)
+        NSInteger want = [cmd substringFromIndex:7].integerValue, seen = 0;   // counts shown rows only
+        for (NSInteger i = 0, n = UChatsCount(vc); want >= 0 && i < n; i++) {
+            NSDictionary *r = UChatsRow(vc, i);
+            if (!r || [r[@"hidden"] boolValue]) continue;
+            if (seen++ == want) { devOpen(vc, r); return; }
+        }
+        UDevLog(@"chats dev: no such chat");
     } else if ([cmd hasPrefix:@"open="]) {   // opens a chat as a tap on its row does (view only)
         NSString *want = [cmd substringFromIndex:5];
         for (NSInteger i = 0, n = UChatsCount(vc); i < n; i++) {
             NSDictionary *r = UChatsRow(vc, i);
-            if ([r[@"name"] isEqual:want]) { UDevOpenedChat = want; UChatsOpen(vc, [r[@"section"] integerValue], [r[@"row"] integerValue]); return; }
+            if ([r[@"name"] isEqual:want]) { devOpen(vc, r); return; }
         }
         UDevLog(@"chats dev: no such chat");
     } else if ([cmd isEqual:@"actions"]) {   // lists the first row's swipe and menu actions without running them

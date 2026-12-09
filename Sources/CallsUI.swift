@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native calls: the Calls tab drawn as the Phone app's recents, from Viber's own rows
+// Native Calls: the Calls tab drawn as the Phone app's recents, from Viber's own rows
 // (Calls.m). One plain list with a filter menu, the keypad and contacts as bar buttons, and
 // rows that open the call's details. No row has a call button.
 import SwiftUI
@@ -258,8 +258,7 @@ private final class CallsCard: UIViewController, UICollectionViewDelegate {
                            range: NSRange(location: 0, length: line.length))
         c.secondaryAttributedText = line
         c.textToSecondaryTextVerticalPadding = 2
-        c.image = call.avatar ?? UIImage(systemName: "person.crop.circle.fill")
-        c.imageProperties.tintColor = .systemGray3
+        c.image = call.avatar ?? UMonogramImage(call.name as NSString, 40)
         c.imageProperties.maximumSize = CGSize(width: 40, height: 40)
         c.imageProperties.reservedLayoutSize = CGSize(width: 40, height: 40)
         c.imageProperties.cornerRadius = 20

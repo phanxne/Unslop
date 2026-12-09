@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native settings tab: the More tab as the Settings app, drawn by MoreUI.swift.
+// Native Settings Tab: the More tab as the Settings app, drawn by MoreUI.swift.
 //
 // Viber's More controller stays. Unslop reads its rows through the table's own data
 // source (leaving out the rows Unslop hides) and its profile header, covers the screen with

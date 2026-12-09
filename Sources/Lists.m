@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native look: Viber's settings-type screens (Settings and every page under it, More,
+// Native Look: Viber's settings-type screens (Settings and every page under it, More,
 // chat info) as inset grouped lists with the system grouped colors, like the iOS
 // Settings app. Viber builds these tables as plain grouped tables; the style is changed
 // while the screen builds them, and the cells take the system cell color.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native settings pages: Viber's Settings screen and its pages drawn as the Settings app
+// Native Settings Pages: Viber's Settings screen and its pages drawn as the Settings app
 // (SettingsPages.m reads them). Stock inset grouped list rows with system switches, values
 // and disclosure indicators, checkmark rows for options, section headers, descriptions as
 // footers (their links tappable) and one capitalization style for row titles.
@@ -46,6 +46,17 @@ private func titleCase(_ s: String) -> String {
     }.joined(separator: " ")
 }
 
+/// Title-style capitalization for ObjC callers: `NSString *UTitleCase(NSString *s);`
+@_cdecl("UTitleCase")
+func UTitleCase(_ s: NSString?) -> NSString? {
+    guard let s else { return nil }
+    return titleCase(s as String) as NSString
+}
+
+/// The accent as link text: the shared text-safe accent (4.5:1 on grouped backgrounds), read
+/// each time so a changed accent shows at once.
+private var accentLinkColor: UIColor { UAccentTextColor() }
+
 private final class PageCard: UIViewController, UICollectionViewDelegate {
     weak var viber: UIViewController?
     private var collection: UICollectionView!
@@ -89,7 +100,7 @@ private final class PageCard: UIViewController, UICollectionViewDelegate {
             if let sec, let text = sec.footer, let link = sec.footerLink, let vs = sec.viberSection {
                 // The link in the description is tappable and in the tint color, as in Settings.
                 let a = NSMutableAttributedString(string: text, attributes: [.foregroundColor: UIColor.secondaryLabel])
-                a.addAttribute(.foregroundColor, value: UIColor.tintColor, range: (text as NSString).range(of: link, options: .backwards))
+                a.addAttribute(.foregroundColor, value: accentLinkColor, range: (text as NSString).range(of: link, options: .backwards))
                 c.attributedText = a
                 view.isUserInteractionEnabled = true
                 view.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(PageCard.footerTapped(_:))))

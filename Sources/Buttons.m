@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native look: Viber's own buttons drawn as system ones (iOS 26 and later).
+// Native Look: Viber's own buttons drawn as system ones (iOS 26 and later).
 //
 // - The Chats camera button is the system camera symbol in its glass bar button, instead of
 //   Viber's camera animation.
 // - Viber's pill and round buttons on banners sit on Liquid Glass; buttons inside messages
-//   are content and get none (Native chat hides the forward and empty reaction shortcuts). Viber's fill, border or blur behind the title
+//   are content and get none (Native Chat hides the forward and empty reaction shortcuts). Viber's fill, border or blur behind the title
 //   goes; a button filled with a strong color keeps that color as the glass tint, as a
 //   prominent glass button does, and the rest are clear glass.
 // Viber still lays out and runs every button; only what is drawn behind the title changes.
@@ -97,6 +97,30 @@ static UIGlassEffect *glassEffect(UIColor *tint) {
     return g;
 }
 
+// Viber's white title and glyph on a light accent (yellow, mint...) fall below 3:1; they
+// take the on-accent color instead, which is black for those accents.
+static void onAccentContent(UIView *b, UIView *glass) {
+    UIColor *on = UOnAccentColor();
+    b.tintColor = on;
+    if ([b isKindOfClass:UIButton.class]) {
+        UIButton *btn = (UIButton *)b;
+        if (btn.configuration) {
+            UIButtonConfiguration *c = btn.configuration;
+            c.baseForegroundColor = on;
+            btn.configuration = c;
+        } else {
+            [btn setTitleColor:on forState:UIControlStateNormal];
+        }
+    }
+    NSMutableArray *st = [NSMutableArray arrayWithArray:b.subviews];
+    while (st.count) {
+        UIView *v = st.lastObject; [st removeLastObject];
+        if (v == glass) continue;
+        if ([v isKindOfClass:UILabel.class]) ((UILabel *)v).textColor = on;
+        else [st addObjectsFromArray:v.subviews];
+    }
+}
+
 static void glassify(UIView *b) {
     if (@available(iOS 26, *)) {
         CGSize z = b.bounds.size;
@@ -131,6 +155,7 @@ static void glassify(UIView *b) {
             if (![objc_getAssociatedObject(b, kTintKey) isEqual:now]) {
                 objc_setAssociatedObject(b, kTintKey, now, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
                 g.effect = glassEffect(tint);
+                if (tint && UIsAccentColor(tint) && UAccentPrefersDarkContent()) onAccentContent(b, g);
             }
             CGFloat side = MIN(z.width, z.height);
             g.cornerConfiguration = radius > 0 && radius < side * 0.4
@@ -145,7 +170,7 @@ static void glassify(UIView *b) {
 
 #pragma mark - bar buttons
 
-// A bar button with a Native look icon gets the plain system symbol, which UIKit sizes as
+// A bar button with a Native Look icon gets the plain system symbol, which UIKit sizes as
 // in its own bars; the replaced icon keeps the small box of Viber's original.
 static UIImage *barImage(UIImage *img) {
     UIImage *sym = UPlainSymbolFor(img);

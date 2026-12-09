@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native chat: the attachment button left of the message field opens a system menu, as
+// Native Chat: the attachment button left of the message field opens a system menu, as
 // the + button in Messages does: Camera, Photos, Files, Location, Contact, and More for
 // Viber's own attachment drawer. Camera and Photos are Apple's pickers
 // (UIImagePickerController, PHPickerViewController); what they return goes to Viber as if
@@ -271,6 +271,10 @@ static NSString *symbolFor(NSString *title) {
     return @"ellipsis.circle";
 }
 
+// Menu items in title-style capitalization, next to "Camera", "Photos" and "Files": Viber's
+// drawer titles are in sentence case.
+NSString *UTitleCase(NSString *s);   // SettingsPagesUI.swift
+
 #pragma mark - stickers
 
 // Stickers, emoji and GIFs: Viber's own panel (it sends what is tapped, as in the drawer),
@@ -297,6 +301,12 @@ static NSString *symbolFor(NSString *title) {
         p.translatesAutoresizingMaskIntoConstraints = YES;
         p.frame = self.view.bounds;
         p.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        // The sheet is glass at its medium height and drops the screen's own background: a
+        // backing in the panel's color, so the chat doesn't show in a strip around the grabber.
+        UIView *back = [[UIView alloc] initWithFrame:self.view.bounds];
+        back.autoresizingMask = p.autoresizingMask;
+        back.backgroundColor = p.backgroundColor && CGColorGetAlpha(p.backgroundColor.CGColor) > 0.99 ? p.backgroundColor : UIColor.systemBackgroundColor;
+        [self.view addSubview:back];
         [self.view addSubview:p];
     }
     SEL wa = NSSelectorFromString(@"willAppear");
@@ -368,7 +378,7 @@ static UIMenu *attachMenu(UIButton *button) {
             NSString *title = d[@"title"];
             if ([covered() containsObject:title.lowercaseString]) continue;
             NSInteger i = [d[@"index"] integerValue];
-            [rows addObject:item(title, symbolFor(title), ^(UIViewController *c) { UAttachDrawerSelect(c, i); })];
+            [rows addObject:item(UTitleCase(title), symbolFor(title), ^(UIViewController *c) { UAttachDrawerSelect(c, i); })];
         }
         done(@[[UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:rows]]);
     }];
@@ -388,27 +398,47 @@ static void armButton(UIButton *b) {
     objc_setAssociatedObject(b, kMenuKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     b.menu = attachMenu(b);
     b.showsMenuAsPrimaryAction = YES;
+    b.accessibilityLabel = @"Attachments";
     ULOG(@"attach: + menu on");
+}
+
+// Messages' field has no emoji or photo buttons: emoji are on the keyboard, and stickers and
+// photos are in the + menu. Viber shows these two again whenever the field's state changes
+// (after a send, when the text is cleared), by setting hidden on the button itself.
+static BOOL dropped(UIButton *b) {
+    NSString *l = b.accessibilityLabel;
+    return [l isEqual:@"Send Emoji Or Stickers"] || [l isEqual:@"Choose Media From Gallery"];
+}
+
+static void hook(Class c, SEL s, id block) {
+    Method m = class_getInstanceMethod(c, s);
+    if (!m) return;
+    IMP imp = imp_implementationWithBlock(block);
+    if (!class_addMethod(c, s, imp, method_getTypeEncoding(m))) method_setImplementation(m, imp);
 }
 
 void UInstallAttachMenu(void) {
     hookCustomInput();
     Class opt = NSClassFromString(@"ViberInputField.MessageInputFieldOptionButton");
-    Method m = opt ? class_getInstanceMethod(opt, @selector(layoutSubviews)) : NULL;
-    if (!m) { ULOG(@"attach: option button class missing, Viber's drawer kept"); return; }
-    void (*orig)(id, SEL) = (void *)method_getImplementation(m);
-    IMP imp = imp_implementationWithBlock(^(UIButton *b) {
-        orig(b, @selector(layoutSubviews));
+    Method lay = opt ? class_getInstanceMethod(opt, @selector(layoutSubviews)) : NULL;
+    if (!lay) { ULOG(@"attach: option button class missing, Viber's drawer kept"); return; }
+    void (*layout)(id, SEL) = (void *)method_getImplementation(lay);
+    void (*setHidden)(id, SEL, BOOL) = (void *)class_getMethodImplementation(opt, @selector(setHidden:));
+    void (*setLabel)(id, SEL, id) = (void *)class_getMethodImplementation(opt, @selector(setAccessibilityLabel:));
+    hook(opt, @selector(layoutSubviews), ^(UIButton *b) {
+        layout(b, @selector(layoutSubviews));
         armButton(b);
-        // Messages' field has no emoji or photo buttons: emoji are on the keyboard, and
-        // stickers and photos are in the + menu.
-        NSString *l = b.accessibilityLabel;
-        if (([l isEqual:@"Send Emoji Or Stickers"] || [l isEqual:@"Choose Media From Gallery"]) && !b.hidden) {
-            b.hidden = YES;
-            b.userInteractionEnabled = NO;
-        }
+        if (dropped(b) && !b.hidden) b.hidden = YES;
     });
-    if (!class_addMethod(opt, @selector(layoutSubviews), imp, method_getTypeEncoding(m))) method_setImplementation(m, imp);
+    hook(opt, @selector(setHidden:), ^(UIButton *b, BOOL hidden) {
+        BOOL drop = dropped(b);
+        setHidden(b, @selector(setHidden:), hidden || drop);   // hidden views get no touches
+    });
+    hook(opt, @selector(setAccessibilityLabel:), ^(UIButton *b, NSString *label) {
+        if (objc_getAssociatedObject(b, kMenuKey)) label = @"Attachments";
+        setLabel(b, @selector(setAccessibilityLabel:), label);
+        if (dropped(b) && !b.hidden) b.hidden = YES;
+    });
 }
 
 #pragma mark - development
@@ -438,18 +468,17 @@ void UAttachDev(NSString *cmd) {
         UIButton *b = findAttachButton(key);
         UIViewController *chat = b ? chatOf(b) : nil;
         NSMutableArray *t = [NSMutableArray array];
-        for (NSDictionary *d in UAttachDrawerItems(chat)) [t addObject:d[@"title"]];
-        UDevLog([NSString stringWithFormat:@"attach dev: items %@ [%@]", chat ? @"chat" : @"no chat", [t componentsJoinedByString:@", "]]);
+        for (NSDictionary *d in UAttachDrawerItems(chat)) [t addObject:[NSString stringWithFormat:@"%@ => %@", d[@"title"], UTitleCase(d[@"title"])]];
+        UDevLog([NSString stringWithFormat:@"attach dev: items %@ [%@] plus=%@", chat ? @"chat" : @"no chat", [t componentsJoinedByString:@", "], findAttachButton(key).accessibilityLabel]);
     } else if ([cmd isEqual:@"stickers"]) {
         UIButton *b = findAttachButton(key);
         UIViewController *chat = b ? chatOf(b) : nil;
         if (chat) UAttachStickers(chat);
         UDevLog([NSString stringWithFormat:@"attach dev: stickers presented=%@", [chat.presentedViewController class]]);
     } else if ([cmd isEqual:@"tapsticker"]) {   // My Notes only: taps the first sticker in the sheet
-        UIButton *b = findAttachButton(key);
-        UIViewController *chat = b ? chatOf(b) : nil;
+        UIViewController *chat = UDevMyNotesChat();
         UStickerSheet *sheet = (UStickerSheet *)chat.presentedViewController;
-        if (![sheet isKindOfClass:UStickerSheet.class] || ![UDevOpenedChat isEqual:@"My Notes"]) { UDevLog(@"attach dev: tapsticker refused"); return; }
+        if (!chat || ![sheet isKindOfClass:UStickerSheet.class]) { UDevLog(@"attach dev: tapsticker refused"); return; }
         UICollectionView *best = nil;
         NSMutableArray *stack = [NSMutableArray arrayWithObject:sheet.panel];
         while (stack.count) {
@@ -481,8 +510,8 @@ void UAttachDev(NSString *cmd) {
         }
         UDevLog(@"attach dev: no menu interaction");
     } else if ([cmd hasPrefix:@"select="]) {   // runs a drawer item by title (My Notes only)
-        UIViewController *chat = chatOf(findAttachButton(key));
-        if (![UDevOpenedChat isEqual:@"My Notes"]) { UDevLog(@"attach dev: select refused"); return; }
+        UIViewController *chat = UDevMyNotesChat();
+        if (!chat) { UDevLog(@"attach dev: select refused"); return; }
         for (NSDictionary *d in UAttachDrawerItems(chat)) if ([d[@"title"] isEqual:[cmd substringFromIndex:7]]) { UAttachDrawerSelect(chat, [d[@"index"] integerValue]); UDevLog(@"attach dev: selected"); }
     } else if ([cmd isEqual:@"close"]) {
         [chatOf(findAttachButton(key)).presentedViewController dismissViewControllerAnimated:YES completion:nil];

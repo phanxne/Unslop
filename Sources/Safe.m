@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Master switch ("Unslop enabled") and crash-loop protection (safe mode).
+// Master switch ("Unslop Enabled") and crash-loop protection (safe mode).
 //
 // Every launch is counted at the very start of installAll. The count is cleared once the
 // launch has clearly survived: 15 seconds after Viber becomes active, when the user leaves

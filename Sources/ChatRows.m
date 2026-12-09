@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native look: rows of Viber's chat list laid out like the conversation list in Messages.
+// Native Look: rows of Viber's chat list laid out like the conversation list in Messages.
 // Avatar on the left with an accent dot beside it for unread chats (no counts), the name
 // in semibold, the time and a chevron at the top right, two lines of preview in the
 // secondary color. Viber still builds and fills its cell; this moves its views after

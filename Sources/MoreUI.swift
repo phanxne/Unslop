@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native settings tab: the More tab drawn as the Settings app from Viber's own rows
+// Native Settings Tab: the More tab drawn as the Settings app from Viber's own rows
 // (More.m). A profile row on top, Viber's groups as inset grouped rows with their icon
 // tiles, and Unslop at the end.
 import SwiftUI
@@ -26,7 +26,7 @@ private struct ProfileRow: View {
                 if let avatar {
                     Image(uiImage: avatar).resizable().scaledToFill()
                 } else {
-                    Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(.secondary)
+                    Monogram(name: name)
                 }
             }
             .frame(width: 60, height: 60)
