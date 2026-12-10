@@ -57,6 +57,15 @@ static void hookAds(void) {
         replaceMethod(c, @selector(sizeThatFits:), NO, ^CGSize(UIView *v, CGSize z) { return CGSizeZero; });
         replaceMethod(c, @selector(intrinsicContentSize), NO, ^CGSize(UIView *v) { return CGSizeZero; });
     }
+    // The search screen's ad slot: an empty white card above Chats and Messages with its ad
+    // hidden. Viber shows the slot again after each update, so it stays hidden for good; its
+    // stack view then closes the gap.
+    Class slot = NSClassFromString(@"_TtC11ViberSearch25ChatsListSearchAdSlotView");
+    IMP setHidden = class_getMethodImplementation(UIView.class, @selector(setHidden:));
+    if (slot && setHidden) {
+        replaceMethod(slot, @selector(setHidden:), NO, ^(UIView *v, BOOL h) { ((void (*)(id, SEL, BOOL))setHidden)(v, @selector(setHidden:), YES); });
+        replaceMethod(slot, @selector(didMoveToWindow), NO, ^(UIView *v) { v.hidden = YES; });
+    } else ULOG(@"missing class ChatsListSearchAdSlotView");
     // Feature switchers for ad placements and ChatGPT upsells.
     unsigned int n = 0; Class *all = objc_copyClassList(&n);
     int hit = 0;

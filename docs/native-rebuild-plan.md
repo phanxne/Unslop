@@ -157,8 +157,9 @@ the bubble, or at the play button for voice messages); the chat's `PTTPlayer:did
 callback tells the transcript what is playing. The menu is the one Viber's list delegate gives for the cell, asked at the bubble's
 center and shown as the system context menu. Left: the Sending and Sent states, reactions
 other than the heart, the bubble-only lift under the menu, hearing VoiceOver, polls, location
-and contact messages, loading older messages, opening at the first unread message, and a file
-viewer with download progress.
+and contact messages, loading older messages and opening at the first unread message.
+Files open in Quick Look (`QLPreviewController` over a link named after the file, editing off)
+and show a progress ring while they upload or download (2026-12-10).
 
 ## Phase 7: Accessibility and polish pass
 
@@ -175,9 +176,11 @@ text-safe shade at 4.5:1, white or black content on accent fills); the Contacts 
 one shared media element in chat info; four icons a row in the tab icon picker at accessibility
 sizes; a light mode pass on a signed-in device over Chats, search, conversations, the sticker
 sheet, chat info, Calls and Settings (tab icons, microphone, placeholders, chat info buttons,
-received bubbles and the selected tab on Yellow fixed). Left: device passes with Reduce
-Transparency, Increase Contrast and Bold Text; listening to every screen with VoiceOver; the remaining capitalization and
-separator fixes.
+received bubbles and the selected tab on Yellow fixed). Since (2026-12-10): Increase Contrast
+and Bold Text checked on a signed-in device in light and dark (forced for the app with
+`-unslop.devtraits`); the hairline under Explore's large title and the search screen's empty ad
+card removed. Left: Reduce Transparency (needs the system switch), listening to every screen
+with VoiceOver.
 
 ## For every step
 

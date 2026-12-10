@@ -247,6 +247,7 @@ void UTranscriptDev(NSString *cmd) {
         if (![@[@"picture", @"video", @"audio", @"file", @"location", @"url"] containsObject:want]) { UDevLog(@"conv dev: tap refused for that type"); return; }
         UIViewController *chat = [@[@"picture", @"video"] containsObject:want] ? devChat(mvs) : UDevMyNotesChat();
         if (!chat) { UDevLog(@"conv dev: tap refused outside My Notes"); return; }
+        if ([want isEqual:@"file"]) { UDevLog([@"conv dev: " stringByAppendingString:cardDev(chat, @"openfile") ?: @"no card"]); return; }
         NSDictionary *last = nil;
         for (NSDictionary *r in UTranscriptRows(chat).reverseObjectEnumerator) if ([r[@"type"] containsString:want]) { last = r; break; }
         CGFloat fy = last ? UTranscriptTapPoint(last) : -1;
@@ -532,6 +533,14 @@ static NSDictionary *rowFor(id d, NSInteger s, NSInteger i) {
     r[@"member"] = str(get(d, @"memberID")) ?: @"";
     // The state of an attachment's download: "dowloading" (Viber's spelling), "complite", ...
     if ([r[@"preview"] length] || [r[@"file"] length]) r[@"attachment"] = [get(d, @"attachmentStateValue") description] ?: @"";
+    // A file: where it is once it is all there, and how far its download or upload is.
+    if ([r[@"type"] containsString:@"file"]) {
+        NSString *content = path(get(d, @"attachmentFullContentURL"));
+        BOOL there = [r[@"attachment"] isEqual:@"complite"] || [r[@"attachment"] isEqual:@"complete"] || [r[@"out"] boolValue];
+        if (there && content.length && [NSFileManager.defaultManager fileExistsAtPath:content]) r[@"content"] = content;
+        double p = MAX([get(d, @"downloadProgress") doubleValue], [get(d, @"uploadProgress") doubleValue]);
+        r[@"progress"] = @(isfinite(p) ? MIN(MAX(p, 0), 1) : 0);
+    }
     // A voice message being played: how far it is, to the half second.
     id player = gPlayer;
     if ([r[@"type"] containsString:@"audio"] && [get(player, @"playing") boolValue] && [[get(player, @"playingMessageUID") description] isEqual:r[@"uid"]])

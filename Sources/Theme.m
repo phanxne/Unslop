@@ -37,6 +37,24 @@ static void applyBars(void) {
     UITabBar.appearance.scrollEdgeAppearance = t;
 }
 
+// Explore is a React Native page under a large title. The bar can't see its list, so it
+// always draws its hairline below the title; Chats and Settings have none.
+static void exploreBar(void) {
+    Class c = NSClassFromString(@"_TtC12ViberExplore27ExploreScreenViewController");
+    Method m = class_getInstanceMethod(c, @selector(viewWillAppear:));
+    if (!m) { ULOG(@"missing ExploreScreenViewController"); return; }
+    void (*orig)(id, SEL, BOOL) = (void *)method_getImplementation(m);
+    class_replaceMethod(c, @selector(viewWillAppear:), imp_implementationWithBlock(^(UIViewController *vc, BOOL a) {
+        orig(vc, @selector(viewWillAppear:), a);
+        UINavigationItem *item = vc.navigationItem;
+        if (item.scrollEdgeAppearance.shadowColor == UIColor.clearColor) return;
+        UINavigationBarAppearance *n = (item.scrollEdgeAppearance ?: vc.navigationController.navigationBar.scrollEdgeAppearance ?: UINavigationBar.appearance.scrollEdgeAppearance).copy ?: UINavigationBarAppearance.new;
+        n.shadowColor = UIColor.clearColor;
+        n.shadowImage = nil;
+        item.scrollEdgeAppearance = n;
+    }), method_getTypeEncoding(m));
+}
+
 // The tab bar shrinks to a small glass capsule while a list scrolls down, as in Apple's
 // own apps on iOS 26 and later.
 static void minimizeTabBar(void) {
@@ -631,7 +649,7 @@ static void hookChat(void) {
 }
 
 void UInstallTheme(void) {
-    if (UPref(@"theme.native")) { applyBars(); minimizeTabBar(); hookContentScrollViews(); hookChatList(); UInstallNativeAssets(); UInstallNativeLists(); UInstallFolderMenu(); UInstallMessagesRows(); }
+    if (UPref(@"theme.native")) { applyBars(); exploreBar(); minimizeTabBar(); hookContentScrollViews(); hookChatList(); UInstallNativeAssets(); UInstallNativeLists(); UInstallFolderMenu(); UInstallMessagesRows(); }
     if (UPref(@"theme.chat")) hookChat();
     NSString *accent = UAccentID();
     if (![accent isEqual:@"viber"]) { setAccentTarget(accent); hookWindowTint(); }

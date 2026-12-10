@@ -181,7 +181,7 @@ static int hookCalls(void) {
 
 #pragma mark - Messages
 
-static IMP oSend, oSilent, oSticker, oStickerSearch, oGif, oBitmoji, oInstant, oMedia, oAttach, oAIText, oAITray, oContact, oFinish, oFinishSize;
+static IMP oSend, oSilent, oSticker, oStickerSearch, oGif, oBitmoji, oInstant, oMedia, oAttach, oAIText, oAITray, oContact, oFinish, oFinishSize, oFiles;
 
 static void askSend(dispatch_block_t run) { ask(@"send", @"Send message?", @"Send", run); }
 
@@ -249,6 +249,33 @@ static int hookSend(void) {
         typedef void (*F)(id, SEL, BOOL, long long, BOOL, id);
         if (gPassing) { ((F)oFinishSize)(me, s, verify, src, skip, cb); return; }
         askSend(^{ ((F)oFinishSize)(me, s, verify, src, skip, cb); });
+    });
+    // Files, which Viber sends as soon as they are picked. The question waits for the document
+    // picker to finish closing, which would take it along. Viber's own modal around the picker
+    // stays up under the question: closing it first ends the attachment session, after which
+    // Send would send nothing. Cancel closes it, as Viber's own Cancel does.
+    n += hook(as, @"mediaPickerViewController:didFinishWith:originalFileNames:", "v40@0:8@16@24@32", &oFiles,
+              ^(id me, UIViewController *picker, id files, id names) {
+        SEL s = NSSelectorFromString(@"mediaPickerViewController:didFinishWith:originalFileNames:");
+        dispatch_block_t send = ^{ ((void (*)(id, SEL, id, id, id))oFiles)(me, s, picker, files, names); };
+        if (gPassing) { send(); return; }
+        BOOL many = [files isKindOfClass:NSArray.class] && [files count] > 1;
+        UIViewController *modal = [picker isKindOfClass:UIViewController.class] ? picker.presentingViewController.presentedViewController : nil;
+        __block void (^question)(int);
+        __weak __block void (^weakQuestion)(int);
+        weakQuestion = question = ^(int tries) {
+            UIViewController *t = topViewController();
+            if (tries < 20 && (t.isBeingDismissed || t.isBeingPresented || t.presentingViewController.isBeingDismissed)) {
+                void (^again)(int) = weakQuestion;
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ if (again) again(tries + 1); });
+                return;
+            }
+            askOr(@"send", many ? @"Send files?" : @"Send file?", @"Send", send, ^{
+                if (modal.presentingViewController && !modal.isBeingDismissed) [modal.presentingViewController dismissViewControllerAnimated:YES completion:nil];
+            });
+        };
+        void (^start)(int) = question;
+        dispatch_async(dispatch_get_main_queue(), ^{ start(0); });
     });
     // Attachment screens that finish their session through the chat screen.
     n += hook(vc, @"finishCurrentAttachmentSessionAndSendWithMetadataItems:source:", "v32@0:8@16@24", &oAttach,
@@ -366,7 +393,7 @@ void UInstallConfirm(void) {
     if (UPref(@"confirm.call") || UPref(@"confirm.video"))
         ULOG(@"confirm: calls hooked (%d of 5)", hookCalls());
     if (UPref(@"confirm.send"))
-        { ULOG(@"confirm: send hooked (%d of 14)", hookSend()); ULOG(@"confirm: forward hooked (%d of 2)", hookForward()); }
+        { ULOG(@"confirm: send hooked (%d of 15)", hookSend()); ULOG(@"confirm: forward hooked (%d of 2)", hookForward()); }
     if (UPref(@"confirm.react"))
         ULOG(@"confirm: reactions hooked (%d of 1)", hookReactions());
 }

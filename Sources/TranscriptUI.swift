@@ -8,6 +8,7 @@
 import SwiftUI
 import UIKit
 import ImageIO
+import QuickLook
 
 private struct PollOption: Hashable {
     let title: String
@@ -39,6 +40,8 @@ private struct Message: Hashable {
     var played: Double? = nil   // a voice message being played: seconds so far
     var file = ""
     var fileSize: Int64 = 0
+    var content = ""          // a file message's file, once it is all there
+    var progress = 0.0        // how far its download or upload is, 0 to 1
     var attachment = ""       // its file's state: "dowloading" (Viber's spelling), "complite", ...
     var member = ""
     // The message this one replies to.
@@ -82,6 +85,7 @@ private extension Message {
         duration = (r["duration"] as? NSNumber)?.doubleValue ?? 0
         played = (r["played"] as? NSNumber)?.doubleValue
         file = s("file"); fileSize = (r["fileSize"] as? NSNumber)?.int64Value ?? 0
+        content = s("content"); progress = (r["progress"] as? NSNumber)?.doubleValue ?? 0
         attachment = s("attachment"); member = s("member")
         replyUID = s("replyUID"); replyName = s("replyName"); replyText = withEmoji(s("replyText"))
         replyType = i("replyType"); replyPreview = s("replyPreview"); replyMember = s("replyMember")
@@ -117,6 +121,9 @@ private extension Message {
     var isVideo: Bool { type.lowercased().contains("video") }
     var downloading: Bool { attachment == "dowloading" || attachment == "downloading" }
 
+    // A file on its way: coming in, or sent and not delivered to Viber yet.
+    var transferring: Bool { shape == .file && (downloading || (outgoing && delivery == "Sending…")) }
+
     // The picture files the row draws.
     var pictures: [String] {
         var p = replyUID.isEmpty ? [] : [replyPreview]
@@ -141,7 +148,8 @@ private extension Message {
     // Where a tap on the row goes into Viber's bubble (0 top, 1 bottom), or nil when the tap
     // must stay in the transcript. The one list of forwarded taps, for the card, Transcript.m
     // and its dev op (UTranscriptTapPoint): photos and videos, voice messages (play and
-    // pause), locations, files and link cards, whose tap opens something. Never calls (Viber would call back), polls (a tap
+    // pause), locations, files still to be downloaded and link cards, whose tap opens
+    // something. Never calls (Viber would call back), polls (a tap
     // could vote), contacts (their card may have Call and Message buttons), system, rich,
     // unsupported or deleted messages (their buttons act), nor a sent message until it is
     // delivered (a tap on its file could send it again).
@@ -351,6 +359,73 @@ private struct BubbleShape: Shape {
     }
 }
 
+// A file's symbol: the document, an arrow while it is still to be downloaded, or a ring that
+// fills while it is on its way.
+private struct FileIcon: View {
+    let m: Message
+    @ScaledMetric(relativeTo: .title2) private var side = 26.0
+
+    var body: some View {
+        Group {
+            if m.transferring {
+                ZStack {
+                    Circle().stroke(.primary.opacity(0.25), lineWidth: 3)
+                    Circle().trim(from: 0, to: max(0.03, m.progress))
+                        .stroke(.primary, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                .padding(2)
+            } else {
+                Image(systemName: m.content.isEmpty ? "arrow.down.circle" : "doc.fill").font(.title2)
+            }
+        }
+        .frame(width: side, height: side)
+    }
+}
+
+// Quick Look on a message's file. Viber stores files under names of its own, so the viewer
+// gets a link with the name the file was sent under, which also tells its type.
+private final class FileViewer: NSObject, QLPreviewControllerDataSource, QLPreviewControllerDelegate {
+    private let folder: URL
+    private let url: URL
+    private static var open: FileViewer?   // the data source is weak in Quick Look
+
+    private init?(path: String, name: String) {
+        let fm = FileManager.default
+        let from = URL(fileURLWithPath: path)
+        folder = fm.temporaryDirectory.appendingPathComponent("unslop-file-\(UUID().uuidString)", isDirectory: true)
+        let clean = (name as NSString).lastPathComponent
+        url = folder.appendingPathComponent(clean.isEmpty || clean == "/" || clean.hasPrefix(".") ? from.lastPathComponent : clean)
+        super.init()
+        do {
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            do { try fm.linkItem(at: from, to: url) } catch { try fm.copyItem(at: from, to: url) }
+        } catch {
+            try? fm.removeItem(at: folder)
+            return nil
+        }
+    }
+
+    static func show(_ path: String, name: String, over host: UIViewController) -> Bool {
+        guard host.presentedViewController == nil, let v = FileViewer(path: path, name: name) else { return false }
+        let ql = QLPreviewController()
+        ql.dataSource = v
+        ql.delegate = v
+        open = v
+        host.present(ql, animated: true)
+        return true
+    }
+
+    func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
+    func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem { url as NSURL }
+    // View only: an edit would change Viber's own copy through the link.
+    func previewController(_ controller: QLPreviewController, editingModeFor item: QLPreviewItem) -> QLPreviewItemEditingMode { .disabled }
+    func previewControllerDidDismiss(_ controller: QLPreviewController) {
+        try? FileManager.default.removeItem(at: folder)
+        if Self.open === self { Self.open = nil }
+    }
+}
+
 // A voice message's length, or while it plays the time left, counted on between reloads.
 private struct VoiceClock: View {
     let duration: Double
@@ -503,7 +578,7 @@ private struct MessageRow: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
-        .accessibilityAddTraits(m.tapPoint != nil ? .isButton : [])   // a tap opens something
+        .accessibilityAddTraits(m.tapPoint != nil || !m.content.isEmpty ? .isButton : [])   // a tap opens something
         .accessibilityActions {
             if !m.replyUID.isEmpty { Button("Show Original Message") { onQuote(m.replyUID) } }
         }
@@ -640,7 +715,7 @@ private struct MessageRow: View {
             Bubble(m: m) {
                 flow {
                     HStack(spacing: 10) {
-                        Image(systemName: "doc.fill").font(.title2)
+                        FileIcon(m: m)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(m.file.isEmpty ? "File" : m.file).font(.subheadline.weight(.medium))
                                 .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
@@ -1048,7 +1123,7 @@ private final class TranscriptCard: UIViewController, UICollectionViewDelegate {
         }
         defer {
             let coming = lookForPictures()
-            polling = sending || coming || list.contains { $0.played != nil }
+            polling = sending || coming || list.contains { $0.played != nil || $0.transferring }
         }
         // Keep ids unique even if Viber repeats one.
         var seen = Set<String>(), ids: [String] = [], next: [String: Message] = [:]
@@ -1143,7 +1218,15 @@ private final class TranscriptCard: UIViewController, UICollectionViewDelegate {
 
     func collectionView(_ cv: UICollectionView, didSelectItemAt ip: IndexPath) {
         cv.deselectItem(at: ip, animated: false)
-        guard let viber, let m = message(at: ip), let fy = m.tapPoint else { return }
+        guard let m = message(at: ip) else { return }
+        select(m)
+    }
+
+    private func select(_ m: Message) {
+        guard let viber else { return }
+        // A file that is here opens in Quick Look; Viber downloads the others.
+        if m.shape == .file, !m.content.isEmpty, FileViewer.show(m.content, name: m.file, over: viber) { return }
+        guard let fy = m.tapPoint else { return }
         UTranscriptSelect(viber, m.section, m.item, m.id, fy)
         settleViber()
     }
@@ -1179,6 +1262,10 @@ private final class TranscriptCard: UIViewController, UICollectionViewDelegate {
             collection.setContentOffset(CGPoint(x: 0, y: -collection.adjustedContentInset.top), animated: false)
             if let viber { UTranscriptLoadOlder(viber) }
             return "scrolled to top"
+        case "openfile":   // the last file, as a tap on its row (Transcript.m asks in My Notes only)
+            guard let m = order.reversed().compactMap({ messages[$0] }).first(where: { $0.shape == .file }) else { return "no file" }
+            select(m)
+            return "file state=\(m.attachment) here=\(!m.content.isEmpty) progress=\(m.progress) shown=\(viber?.presentedViewController is QLPreviewController)"
         case "settle":   // after a dev tap, as after a real one
             settleViber()
             return "settling"

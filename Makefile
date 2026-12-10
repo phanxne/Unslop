@@ -23,7 +23,7 @@ $(OUT): $(SRC) Sources/Unslop.h build/swift.o
 	@mkdir -p build
 	xcrun -sdk iphoneos clang -arch arm64 -dynamiclib -fobjc-arc -Wall \
 	  -miphoneos-version-min=$(MIN_IOS) -isysroot $(SDK) \
-	  -framework Foundation -framework UIKit -framework CoreGraphics -framework UniformTypeIdentifiers -framework PhotosUI -framework CoreData -lsqlite3 \
+	  -framework Foundation -framework UIKit -framework CoreGraphics -framework UniformTypeIdentifiers -framework QuickLook -framework PhotosUI -framework CoreData -lsqlite3 \
 	  $(call swift_link,$(SDK),iphoneos) \
 	  -install_name @rpath/Unslop.dylib -o $@ $(SRC) build/swift.o
 	@command -v ldid >/dev/null && ldid -S $@ || true
@@ -67,7 +67,7 @@ preview: build/swift-sim.o
 	@mkdir -p build/Preview.app
 	xcrun -sdk iphonesimulator clang -arch arm64 -fobjc-arc -mios-simulator-version-min=16.4 \
 	  -isysroot $(shell xcrun --sdk iphonesimulator --show-sdk-path) -ISources \
-	  -framework UIKit -framework Foundation -framework CoreGraphics -framework UniformTypeIdentifiers -framework PhotosUI -framework CoreData $(call swift_link,$(SIM_SDK),iphonesimulator) -o build/Preview.app/Preview \
+	  -framework UIKit -framework Foundation -framework CoreGraphics -framework UniformTypeIdentifiers -framework QuickLook -framework PhotosUI -framework CoreData $(call swift_link,$(SIM_SDK),iphonesimulator) -o build/Preview.app/Preview \
 	  Tools/Preview/main.m Sources/*.m build/swift-sim.o
 	@printf '%s' '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>Preview</string><key>CFBundleIdentifier</key><string>dev.unslop.preview</string><key>CFBundlePackageType</key><string>APPL</string><key>UILaunchScreen</key><dict/></dict></plist>' > build/Preview.app/Info.plist
 	codesign -s - --force build/Preview.app
@@ -81,7 +81,7 @@ test-backup: build/swift-sim.o
 	@mkdir -p build/BackupTest.app
 	xcrun -sdk iphonesimulator clang -arch arm64 -fobjc-arc -mios-simulator-version-min=16.4 \
 	  -isysroot $(shell xcrun --sdk iphonesimulator --show-sdk-path) -ISources \
-	  -framework UIKit -framework Foundation -framework CoreGraphics -framework UniformTypeIdentifiers -framework PhotosUI -framework CoreData -lsqlite3 \
+	  -framework UIKit -framework Foundation -framework CoreGraphics -framework UniformTypeIdentifiers -framework QuickLook -framework PhotosUI -framework CoreData -lsqlite3 \
 	  $(call swift_link,$(SIM_SDK),iphonesimulator) \
 	  -o build/BackupTest.app/BackupTest Tools/BackupTest/main.m Sources/*.m build/swift-sim.o
 	@printf '%s' '<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>BackupTest</string><key>CFBundleIdentifier</key><string>dev.unslop.backuptest</string><key>CFBundlePackageType</key><string>APPL</string><key>UILaunchScreen</key><dict/></dict></plist>' > build/BackupTest.app/Info.plist

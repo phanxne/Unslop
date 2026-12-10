@@ -27,6 +27,8 @@
 // Launch argument -unslop.devstyle light|dark (with or without a script): forces that appearance
 // on every window of the app for this launch only, also on windows made later and when the app
 // sets its own style. Launch arguments are not saved; the phone's setting is not touched.
+// Launch argument -unslop.devtraits contrast,bold (either or both): Increase Contrast and Bold
+// Text on every window, for what follows the trait collection, also for this launch only.
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import "Unslop.h"
@@ -115,7 +117,8 @@ static void toggleRow(NSString *arg, BOOL change) {
 }
 
 static void run(NSArray<NSString *> *steps, NSUInteger i) {
-    if (i >= steps.count) { UDevLog(@"devscript: done"); return; }
+    if (i >= steps.count) { UIApplication.sharedApplication.idleTimerDisabled = NO; UDevLog(@"devscript: done"); return; }
+    UIApplication.sharedApplication.idleTimerDisabled = YES;   // no auto-lock halfway through a script
     NSString *step = [steps[i] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
     NSRange colon = [step rangeOfString:@":"];
     NSString *op = colon.location == NSNotFound ? step : [step substringToIndex:colon.location];
@@ -227,8 +230,25 @@ static void installDevStyle(void) {
     UDevLog([NSString stringWithFormat:@"devstyle: %@ on every window", name]);
 }
 
+static void installDevTraits(void) {
+    NSString *names = [NSUserDefaults.standardUserDefaults stringForKey:@"unslop.devtraits"];
+    if (!names.length) return;
+    if (@available(iOS 17, *)) {
+        BOOL contrast = [names containsString:@"contrast"], bold = [names containsString:@"bold"];
+        void (^set)(UIWindow *) = ^(UIWindow *w) {
+            if (contrast) w.traitOverrides.accessibilityContrast = UIAccessibilityContrastHigh;
+            if (bold) w.traitOverrides.legibilityWeight = UILegibilityWeightBold;
+        };
+        NSNotificationCenter *nc = NSNotificationCenter.defaultCenter;
+        for (NSNotificationName n in @[UIWindowDidBecomeVisibleNotification, UIWindowDidBecomeKeyNotification])
+            [nc addObserverForName:n object:nil queue:nil usingBlock:^(NSNotification *x) { if ([x.object isKindOfClass:UIWindow.class]) set(x.object); }];
+        UDevLog([NSString stringWithFormat:@"devtraits: %@", names]);
+    }
+}
+
 void UInstallDevScript(void) {
     installDevStyle();
+    installDevTraits();
     NSString *script = [NSUserDefaults.standardUserDefaults stringForKey:@"unslop.devscript"];
     if (!script.length) return;
     NSArray *steps = [script componentsSeparatedByString:@";"];

@@ -452,7 +452,8 @@ static UIButton *findAttachButton(UIView *v) {
 // For -unslop.devscript: "drawer" opens Viber's own drawer, "items" lists its items as the
 // + menu reads them, "menu" shows the + menu, "stickers" opens the sticker sheet, "close"
 // closes what the chat presents, "field" lists the message field's buttons. Only in My
-// Notes: "select=TITLE" runs a drawer item, "tapsticker" taps the first sticker.
+// Notes: "select=TITLE" runs a drawer item, "tapsticker" taps the first sticker, "file=MB"
+// picks a made-up PDF of about that size in Viber's file picker.
 void UAttachDev(NSString *cmd) {
     UIWindow *key = nil;
     for (UIScene *sc in UIApplication.sharedApplication.connectedScenes) if ([sc isKindOfClass:UIWindowScene.class])
@@ -513,8 +514,35 @@ void UAttachDev(NSString *cmd) {
         UIViewController *chat = UDevMyNotesChat();
         if (!chat) { UDevLog(@"attach dev: select refused"); return; }
         for (NSDictionary *d in UAttachDrawerItems(chat)) if ([d[@"title"] isEqual:[cmd substringFromIndex:7]]) { UAttachDrawerSelect(chat, [d[@"index"] integerValue]); UDevLog(@"attach dev: selected"); }
+    } else if ([cmd hasPrefix:@"file="]) {   // My Notes only
+        UIViewController *chat = UDevMyNotesChat();
+        if (!chat) { UDevLog(@"attach dev: file refused"); return; }
+        NSMutableData *pdf = [[[[UIGraphicsPDFRenderer alloc] initWithBounds:CGRectMake(0, 0, 595, 842)] PDFDataWithActions:^(UIGraphicsPDFRendererContext *c) {
+            [c beginPage];
+            [@"Unslop test file" drawAtPoint:CGPointMake(60, 60) withAttributes:@{NSFontAttributeName: [UIFont systemFontOfSize:40]}];
+        }] mutableCopy];
+        [pdf increaseLengthBy:(NSUInteger)(MIN(MAX([cmd substringFromIndex:5].doubleValue, 0), 20) * 1048576)];
+        NSURL *url = [NSFileManager.defaultManager.temporaryDirectory URLByAppendingPathComponent:@"Unslop test.pdf"];
+        [pdf writeToURL:url atomically:YES];
+        callViber(chat, @"optionsMenuSendFileDidSelect");
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+            UIViewController *shown = chat.presentedViewController, *p = shown;   // Viber wraps the picker
+            NSMutableArray<UIViewController *> *q = [NSMutableArray array];
+            while (p && ![p isKindOfClass:UIDocumentPickerViewController.class]) {
+                [q addObjectsFromArray:p.childViewControllers];
+                p = q.firstObject;
+                if (p) [q removeObjectAtIndex:0];
+            }
+            SEL s = @selector(documentPicker:didPickDocumentsAtURLs:);
+            if (!UDevMyNotesChat() || ![p isKindOfClass:UIDocumentPickerViewController.class] || ![p respondsToSelector:s]) {
+                UDevLog([NSString stringWithFormat:@"attach dev: no file picker (%@)", shown.class]);
+                return;
+            }
+            ((void (*)(id, SEL, id, id))objc_msgSend)(p, s, p, @[url]);
+            UDevLog(@"attach dev: file picked");
+        });
     } else if ([cmd isEqual:@"close"]) {
-        [chatOf(findAttachButton(key)).presentedViewController dismissViewControllerAnimated:YES completion:nil];
+        [chatOf(findAttachButton(key)).presentedViewController ?: key.rootViewController.presentedViewController dismissViewControllerAnimated:YES completion:nil];
     } else if ([cmd isEqual:@"field"]) {
         NSMutableArray *out = [NSMutableArray array];
         Class field = NSClassFromString(@"ViberInputField.RoundedDesignInputFieldView");
