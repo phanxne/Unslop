@@ -202,7 +202,7 @@ static UITableViewCell *unslopCell(UITableView *tv) {
 void UInstallSettingsRow(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        Class c = NSClassFromString(@"Viber.SettingsRootVC");
+        Class c = NSClassFromString(@"VIBSettingsRootVC");
         if (!c || !class_getInstanceMethod(c, @selector(numberOfSectionsInTableView:)) ||
             !class_getInstanceMethod(c, @selector(tableView:cellForRowAtIndexPath:))) {
             ULOG(@"settings row: Viber's Settings screen not found, using the floating button");
