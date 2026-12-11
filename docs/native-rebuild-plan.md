@@ -179,8 +179,9 @@ sheet, chat info, Calls and Settings (tab icons, microphone, placeholders, chat 
 received bubbles and the selected tab on Yellow fixed). Since (2026-12-10): Increase Contrast
 and Bold Text checked on a signed-in device in light and dark (forced for the app with
 `-unslop.devtraits`); the hairline under Explore's large title and the search screen's empty ad
-card removed. Left: Reduce Transparency (needs the system switch), listening to every screen
-with VoiceOver.
+card removed; Reduce Transparency checked on a signed-in device (2026-12-11, switched on and
+off again through Settings with WebDriverAgent): bars, the field, sheets and lists turn solid
+and stay readable in light and dark. Left: listening to every screen with VoiceOver.
 
 ## For every step
 
