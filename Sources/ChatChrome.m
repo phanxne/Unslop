@@ -69,6 +69,14 @@ static void header(UIView *tv) {
     for (UIView *line in stack.arrangedSubviews)
         if (line != name && line.alpha > 0) line.alpha = 0;   // status and hint line
 
+    // VoiceOver: the name, with what a tap does as a hint, as Messages reads its header.
+    if (name.text.length && ![tv.accessibilityLabel isEqualToString:name.text]) {
+        tv.isAccessibilityElement = YES;
+        tv.accessibilityLabel = name.text;
+        tv.accessibilityHint = @"Shows chat details";
+        tv.accessibilityTraits = UIAccessibilityTraitButton;
+    }
+
     UIFont *f = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
     if (![name.font isEqual:f]) name.font = f;
     if (![name.textColor isEqual:UIColor.labelColor]) name.textColor = UIColor.labelColor;

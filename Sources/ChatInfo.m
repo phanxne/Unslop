@@ -225,6 +225,21 @@ NSDictionary *UChatInfoHeader(UIViewController *vc) {
         if (labels.count > 1) d[@"status"] = labels[1].text;
     }
     if (!d[@"name"] && vc.title.length) d[@"name"] = vc.title;
+    // Some chats (channels, bots) leave Viber's title empty here; the chat it was opened
+    // from has the name at the top of its own bar.
+    NSArray *stack = vc.navigationController.viewControllers;
+    NSUInteger at = [stack indexOfObjectIdenticalTo:vc];
+    if (!d[@"name"] && at != NSNotFound && at > 0) {
+        UIViewController *chat = stack[at - 1];
+        UIView *t = chat.navigationItem.titleView;
+        NSMutableArray<UIView *> *all = [NSMutableArray array];
+        if (t) collect(t, all, 0);
+        UILabel *top = nil;
+        for (UIView *v in all) if ([v isKindOfClass:UILabel.class] && ((UILabel *)v).text.length &&
+                                   (!top || [v convertPoint:CGPointZero toView:t].y < [top convertPoint:CGPointZero toView:t].y)) top = (UILabel *)v;
+        if (top) d[@"name"] = top.text;
+        else if (chat.navigationItem.title.length) d[@"name"] = chat.navigationItem.title;
+    }
     UIImage *avatar = largestPicture(vc.view, @"AvatarView");
     if (avatar) d[@"avatar"] = avatar;
     NSMutableArray *actions = [NSMutableArray array];

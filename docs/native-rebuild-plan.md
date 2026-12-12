@@ -181,7 +181,10 @@ and Bold Text checked on a signed-in device in light and dark (forced for the ap
 `-unslop.devtraits`); the hairline under Explore's large title and the search screen's empty ad
 card removed; Reduce Transparency checked on a signed-in device (2026-12-11, switched on and
 off again through Settings with WebDriverAgent): bars, the field, sheets and lists turn solid
-and stay readable in light and dark. Left: listening to every screen with VoiceOver.
+and stay readable in light and dark. VoiceOver checked on a signed-in device (2026-12-12) through the
+accessibility tree WebDriverAgent reports: the chat header is one button with the chat name, chat
+info reads its name, switches and capitalized Info and Edit buttons, and the Settings tab's
+profile row is a button. Left: listening with VoiceOver switched on.
 
 ## For every step
 

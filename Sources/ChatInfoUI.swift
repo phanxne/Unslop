@@ -177,6 +177,22 @@ private struct CardHeader: View {
     }
 }
 
+private struct InfoToggle: View {
+    let title: String
+    let changed: (Bool) -> Void
+    @State private var on: Bool
+
+    init(title: String, on: Bool, changed: @escaping (Bool) -> Void) {
+        self.title = title
+        self.changed = changed
+        _on = State(initialValue: on)
+    }
+
+    var body: some View {
+        Toggle(title, isOn: Binding(get: { on }, set: { v in on = v; changed(v) }))
+    }
+}
+
 // Contacts' buttons under the name: the color of the list's rows, dimmed while pressed.
 private struct TileStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -333,22 +349,22 @@ private final class ChatInfoCard: UIViewController, UICollectionViewDelegate {
         case .media:
             cell.contentConfiguration = UIHostingConfiguration { MediaStrip(pictures: r.pictures) }
         case .toggle:
-            var c = UIListContentConfiguration.cell()
-            c.text = r.title
-            cell.contentConfiguration = c
-            let sw = UISwitch()
-            sw.isOn = r.on
-            sw.addAction(UIAction { [weak self, weak sw] _ in
-                guard let self, let viber = self.viber, let sw else { return }
-                UChatInfoToggle(viber, r.section, r.row, sw.isOn)
-            }, for: .valueChanged)
-            cell.accessories = [.customView(configuration: .init(customView: sw, placement: .trailing()))]
+            // A SwiftUI toggle: VoiceOver reads the title, "Switch" and On or Off, and a double
+            // tap flips it.
+            cell.contentConfiguration = UIHostingConfiguration {
+                InfoToggle(title: r.title, on: r.on) { [weak self] on in
+                    guard let viber = self?.viber else { return }
+                    UChatInfoToggle(viber, r.section, r.row, on)
+                }
+            }
+            cell.accessories = []
         case .link:
             var c = UIListContentConfiguration.valueCell()
             c.text = r.title
             c.secondaryText = r.value
             cell.contentConfiguration = c
             cell.accessories = [.disclosureIndicator()]
+            cell.accessibilityValue = r.value
         case .action:
             var c = UIListContentConfiguration.cell()
             c.text = r.title
@@ -415,6 +431,15 @@ private final class ChatInfoCard: UIViewController, UICollectionViewDelegate {
         let want: String? = past ? name : nil
         if viber.navigationItem.titleView != nil && past { viber.navigationItem.titleView = nil }
         if viber.navigationItem.title != want { viber.navigationItem.title = want }
+        // Viber's info and edit buttons are read out as their images' names, in lowercase.
+        let spoken = ["info": "Info", "edit": "Edit"]
+        for item in viber.navigationItem.rightBarButtonItems ?? [] {
+            let shown = item.customView ?? (item.responds(to: NSSelectorFromString("view")) ? item.value(forKey: "view") as? UIView : nil)
+            if let label = item.accessibilityLabel ?? shown?.accessibilityLabel, let want = spoken[label] {
+                item.accessibilityLabel = want
+                shown?.accessibilityLabel = want
+            }
+        }
     }
 }
 

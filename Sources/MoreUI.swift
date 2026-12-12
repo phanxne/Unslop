@@ -40,6 +40,7 @@ private struct ProfileRow: View {
         }
         .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
         .accessibilityHint("Shows your profile")
     }
 }
