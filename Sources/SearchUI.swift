@@ -47,12 +47,10 @@ private struct HitRow: View {
                 .clipShape(Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(hit.name).font(.headline).lineLimit(size.isAccessibilitySize ? 3 : 1)
-                    if hit.verified {
-                        Image(systemName: "checkmark.seal.fill").font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
-                    }
-                }
+                // The mark flows with the name, so a long name wraps between words.
+                Text(hit.verified ? "\(hit.name) \(Text(Image(systemName: "checkmark.seal.fill")).font(.caption).foregroundColor(.secondary))" : "\(hit.name)")
+                    .font(.headline)
+                    .lineLimit(size.isAccessibilitySize ? 3 : 1)
                 if !hit.detail.isEmpty {
                     Text(detail)
                         .font(.subheadline)
@@ -113,6 +111,8 @@ private final class SearchCard: UIViewController, UICollectionViewDelegate {
         scopes.translatesAutoresizingMaskIntoConstraints = false
         scopes.addTarget(self, action: #selector(scopeChanged), for: .valueChanged)
         view.addSubview(scopes)
+        styleScopes()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (me: SearchCard, _: UITraitCollection) in me.styleScopes() }
 
         var cfg = UICollectionLayoutListConfiguration(appearance: .plain)
         cfg.backgroundColor = .systemBackground
@@ -197,6 +197,13 @@ private final class SearchCard: UIViewController, UICollectionViewDelegate {
             collection.verticalScrollIndicatorInsets.bottom = overlap
         }
         if unavailableBottom?.constant != -overlap { unavailableBottom?.constant = -overlap }
+    }
+
+    // A segmented control keeps its size for every text size: let it grow, up to a limit.
+    private func styleScopes() {
+        let m = UIFontMetrics(forTextStyle: .subheadline)
+        scopes.setTitleTextAttributes([.font: m.scaledFont(for: .systemFont(ofSize: 13, weight: .medium), maximumPointSize: 24, compatibleWith: traitCollection)], for: .normal)
+        scopes.setTitleTextAttributes([.font: m.scaledFont(for: .systemFont(ofSize: 13, weight: .semibold), maximumPointSize: 24, compatibleWith: traitCollection)], for: .selected)
     }
 
     @objc private func scopeChanged() {
@@ -418,7 +425,9 @@ private final class SuggestCard: UIViewController, UICollectionViewDelegate {
         cfg.headerTopPadding = 8
         cfg.itemSeparatorHandler = { [weak self] ip, c in
             var c = c
-            if self?.groups[safe: ip.section]?["kind"] as? String == "chats" { c.bottomSeparatorVisibility = .hidden }
+            if self?.groups[safe: ip.section]?["kind"] as? String == "chats", self?.traitCollection.preferredContentSizeCategory.isAccessibilityCategory == false {
+                c.bottomSeparatorVisibility = .hidden
+            }
             return c
         }
         cfg.trailingSwipeActionsConfigurationProvider = { [weak self] ip in
@@ -481,6 +490,7 @@ private final class SuggestCard: UIViewController, UICollectionViewDelegate {
         }
         source.supplementaryViewProvider = { cv, _, ip in cv.dequeueConfiguredReusableSupplementary(using: header, for: ip) }
         NotificationCenter.default.addObserver(self, selector: #selector(changed(_:)), name: .UChatInfoChanged, object: nil)
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (me: SuggestCard, _: UITraitCollection) in me.reload() }
         reload()
     }
 
@@ -540,7 +550,9 @@ private final class SuggestCard: UIViewController, UICollectionViewDelegate {
                 let name = r["name"] as? String ?? "", detail = r["detail"] as? String ?? ""
                 if let a = r["avatar"] as? UIImage { avatars[name + "|" + detail] = a }
             }
-            if g["kind"] as? String == "chats" {
+            // At accessibility sizes the names have no room side by side: the chats become rows.
+            let ax = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+            if g["kind"] as? String == "chats" && !ax {
                 let id = "chats|\(gi)|" + rows.map { $0["name"] as? String ?? "" }.joined(separator: ",")
                 snap.appendItems([id], toSection: gi)
                 continue
@@ -548,12 +560,12 @@ private final class SuggestCard: UIViewController, UICollectionViewDelegate {
             for r in rows {
                 guard let name = r["name"] as? String, let s = r["section"] as? Int, let row = r["row"] as? Int else { continue }
                 let detail = r["detail"] as? String ?? ""
-                var id = "\(s)|\(row)|\(name)|\(detail)"
+                var id = "\(s)|\(row)|\(r["item"] as? Int ?? -1)|\(name)|\(detail)"
                 while nextHits[id] != nil { id += "\u{200B}" }
                 nextHits[id] = Hit(id: id, section: s, row: row, name: name, detail: detail, marks: [],
                                    verified: (r["verified"] as? NSNumber)?.boolValue ?? false, button: false,
                                    avatar: avatars[name + "|" + detail])
-                nextItems[id] = (s, row, -1)
+                nextItems[id] = (s, row, r["item"] as? Int ?? -1)
                 snap.appendItems([id], toSection: gi)
             }
         }
