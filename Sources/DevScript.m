@@ -140,6 +140,7 @@ static void run(NSArray<NSString *> *steps, NSUInteger i) {
     else if ([op isEqual:@"more"]) UMoreDev(arg);
     else if ([op isEqual:@"row"]) openRow(arg);
     else if ([op isEqual:@"chats"]) UChatsDev(arg);
+    else if ([op isEqual:@"search"]) USearchDev(arg);
     else if ([op isEqual:@"attach"]) UAttachDev(arg);
     else if ([op isEqual:@"conv"]) UTranscriptDev(arg);
     else if ([op isEqual:@"toggle"]) toggleRow(arg, YES);

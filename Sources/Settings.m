@@ -78,6 +78,7 @@ static NSArray<USection *> *rootSections(void) {
             tog(@"Native Settings Tab", @"More as a Settings tab", @"theme.more"),
             tog(@"Native Settings Pages", @"Viber's Settings pages as Settings app rows", @"theme.settingspages"),
             tog(@"Native Chat List", @"Chats as the Messages list", @"theme.chats"),
+            tog(@"Native Search", @"Search results as Messages search", @"theme.search"),
             tog(@"Native Conversation", @"Messages drawn as the Messages transcript", @"theme.transcript")]),
         sec(nil, kApplyNote, @[
             act(@"Accent Color", @"accent"),

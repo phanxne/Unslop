@@ -116,7 +116,7 @@ list has no context menu, so the long press menu offers its swipe actions. Searc
 `viewControllers` empty, so Unslop maps selection by screen or index (for callers outside
 UIKit) to the tabs, reuses one `UITab` per screen (UIKit asserts otherwise) and answers
 `tabBarController:shouldSelectTab:` for shortcut tabs and the last tab. Left: the search
-results are still Viber's views.
+results are Viber's views until phase 8.
 
 ## Phase 5: Attachments
 
@@ -189,6 +189,25 @@ read through WebDriverAgent screenshots) across Chats, a conversation, chat info
 tab: Viber's list and Settings screen underneath were hidden from VoiceOver, the Chats camera got
 a label, the microphone a short label and hint, action rows the button trait, labels lost their
 extra pauses, and the tab bar reports only the real selection.
+
+## Phase 8: Search
+
+The search tab as Messages search: results in a stock list with section headers, the scopes
+(Chats, Messages) as a segmented control, rows with the picture, name and the found text with
+the match in bold, no call buttons; the system's loading and No Results views; with the field
+empty, recent chats as a row of pictures and recent searches with Clear.
+
+*Done (2026-12-12):* `Search.m` reads Viber's results screen
+(`ChatsListSearchResultsViewControllerImpl`): its tab strip for the scope titles and the shown
+page, the shown page's table through its data source (both pages use the same contact and
+conversation cells, plus channel and View More cells), each section's header and the match
+Viber colors, and its no-content view for loading and empty. The suggestions screen
+(`ChatsListSearchSuggestionsViewControllerImpl`) is one table of title rows, a row holding a
+collection of recent chats and the recent searches, read the same way. `SearchUI.swift` draws
+both over Viber's screens, which keep searching; taps go to Viber's row or the recent chat's
+item, scope changes to Viber's tab strip, Clear to Viber's button. `-unslop.devscript`
+`search:` steps switch scopes, log counts and tap rows of the new lists. Left: hearing
+VoiceOver, the largest text sizes, loading more results.
 
 ## For every step
 

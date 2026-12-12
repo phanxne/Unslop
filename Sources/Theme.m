@@ -656,7 +656,7 @@ void UInstallTheme(void) {
     // A very light accent (Yellow) can't be read on the selected tab: its text shade there
     // (the tab's label is in Mono.m, hookTabLabels).
     if (UPref(@"theme.native") && UAccentPrefersDarkContent()) UITabBar.appearance.tintColor = UAccentTextColor();
-    if (UPref(@"theme.native")) { UInstallNativeButtons(); UInstallMonochrome(); UInstallChatInfo(); UInstallCalls(); UInstallMore(); UInstallSettingsPages(); UInstallChats(); UInstallTranscript(); }   // after the accent hooks, so its bar images come first
+    if (UPref(@"theme.native")) { UInstallNativeButtons(); UInstallMonochrome(); UInstallChatInfo(); UInstallCalls(); UInstallMore(); UInstallSettingsPages(); UInstallChats(); UInstallSearch(); UInstallTranscript(); }   // after the accent hooks, so its bar images come first
     ULOG(@"theme installed (native=%d accent=%@)", UPref(@"theme.native"), [accent hasPrefix:@"#"] ? @"custom" : accent);
     // UI dump only: the accent's colors in each appearance, as hex.
     NSMutableArray *o = [NSMutableArray array];

@@ -160,6 +160,24 @@ void UChatsDev(NSString *command);
 void UChatsLoadMore(UIViewController *vc);
 void UChatsSearchTab(UITabBarController *t);   // after the tab layout is set
 void UChatsShowChats(void);
+void UInstallSearch(void);   // Native Search: Viber's chat search results as Messages search results
+NSArray<NSString *> *USearchScopes(UIViewController *results);   // Viber's page titles (Chats, Messages)
+NSInteger USearchScope(UIViewController *results);
+void USearchSetScope(UIViewController *results, NSInteger index);
+void USearchDev(NSString *command);
+// For SearchUI.swift: the shown page's results as plain values, and Viber's actions.
+NSArray *USearchSections(UIViewController *results);   // [{title, more, section, rows: [{name, detail, detailMarks, verified, avatar, kind, section, row}]}]
+NSDictionary *USearchState(UIViewController *results);   // {query, loading, empty}
+NSString *USearchShape(UIViewController *results);   // changes when Viber fills or empties the shown page
+NSDictionary *USearchLoadedAvatars(void);   // pictures that loaded since, by "name|detail"
+void USearchOpen(UIViewController *results, NSInteger section, NSInteger row);
+void USearchShowMore(UIViewController *results, NSInteger section);
+void USearchLoadMore(UIViewController *results);
+NSArray *USuggestGroups(UIViewController *suggestions);   // [{title, action, section, row, kind: chats|rows, rows: [{name, detail, avatar, section, row, item}]}]
+NSString *USuggestShape(UIViewController *suggestions);
+void USuggestOpen(UIViewController *suggestions, NSInteger section, NSInteger row, NSInteger item);
+void USuggestAction(UIViewController *suggestions, NSInteger section, NSInteger row);
+UISwipeActionsConfiguration *USuggestSwipe(UIViewController *suggestions, NSInteger section, NSInteger row);
 void UInstallSettingsPages(void);   // Native Settings Pages: Viber's Settings pages as stock rows
 NSArray *USettingsPageSections(UIViewController *vc);   // [{header, footer, rows: [{title, subtitle, value, icon, switch, enabled, section, row}]}]
 void USettingsPageSelect(UIViewController *vc, NSInteger section, NSInteger row);
