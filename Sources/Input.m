@@ -179,6 +179,25 @@ static void restyle(UIView *field) {
 // Viber gives the send button a new picture, drawn in its theme's color, when the field's
 // state or the appearance changes: it takes the button's tint instead, so the microphone is
 // never white on the light glass.
+// VoiceOver: Viber labels the microphone with a sentence in title case ("Send Voice Message.
+// Tap And Hold To Record, Slide To Cancel"). Messages says what the button is and gives the
+// gesture as a hint; the send label Viber sets while typing passes through.
+static void hookSendLabel(void) {
+    Class c = NSClassFromString(@"VIBSendMessageButtonContainer");
+    if (!c) return;
+    SEL s = @selector(setAccessibilityLabel:);
+    void (*orig)(id, SEL, NSString *) = (void *)class_getMethodImplementation(c, s);
+    static NSString *const hint = @"Touch and hold to record, slide left to cancel.";
+    IMP imp = imp_implementationWithBlock(^(UIView *v, NSString *label) {
+        BOOL voice = [label rangeOfString:@"voice" options:NSCaseInsensitiveSearch].location != NSNotFound;
+        orig(v, s, voice ? @"Voice Message" : label);
+        if (voice) v.accessibilityHint = hint;
+        else if ([v.accessibilityHint isEqualToString:hint]) v.accessibilityHint = nil;
+    });
+    const char *types = method_getTypeEncoding(class_getInstanceMethod(c, s));
+    if (!class_addMethod(c, s, imp, types)) class_replaceMethod(c, s, imp, types);
+}
+
 static void hookSendImage(void) {
     Class send = NSClassFromString(@"VIBSendMessageButton");
     SEL s = @selector(setImage:forState:);
@@ -196,6 +215,7 @@ void UInstallGlassInput(void) {
     Class field = NSClassFromString(@"ViberInputField.RoundedDesignInputFieldView");
     gTextField = NSClassFromString(@"VIBMessageTextField");
     gOption = NSClassFromString(@"ViberInputField.MessageInputFieldOptionButton");
+    hookSendLabel();
     Method m = field ? class_getInstanceMethod(field, @selector(layoutSubviews)) : NULL;
     if (!m || !gTextField || !gOption) { ULOG(@"input: Viber's field classes missing, field kept"); return; }
     // Viber lays the field out before it is on screen, so this runs after each layout and

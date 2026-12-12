@@ -67,9 +67,8 @@ private struct ChatRow: View {
         .padding(.vertical, 6)
         .padding(.trailing, 2)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([chat.unread ? "Unread" : nil, chat.name, chat.verified ? "Verified" : nil, chat.muted ? "Muted" : nil,
-                             chat.preview, chat.date]
-            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityLabel(spokenList([chat.unread ? "Unread" : nil, chat.name, chat.verified ? "Verified" : nil, chat.muted ? "Muted" : nil,
+                                        chat.preview, chat.date]))
         .accessibilityAddTraits(.isButton)
         .accessibilityActions {
             // SwiftUI gives these to the system last one first; Delete belongs at the end.

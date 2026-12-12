@@ -768,7 +768,10 @@ static void removeCard(UIViewController *chat, UICollectionView *cv) {
     [card.view removeFromSuperview];
     [card removeFromParentViewController];
     objc_setAssociatedObject(chat, kCardKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    if (cv) [chat setContentScrollView:cv forEdge:NSDirectionalRectEdgeTop | NSDirectionalRectEdgeBottom];
+    if (cv) {
+        [chat setContentScrollView:cv forEdge:NSDirectionalRectEdgeTop | NSDirectionalRectEdgeBottom];
+        cv.accessibilityElementsHidden = NO;
+    }
     ULOG(@"transcript: off");
 }
 
@@ -796,6 +799,9 @@ static void syncCard(UIViewController *chat) {
     SEL empty = NSSelectorFromString(@"unslopIsEmpty");
     BOOL none = [card respondsToSelector:empty] && ((BOOL (*)(id, SEL))objc_msgSend)(card, empty);
     card.view.hidden = gCardHidden || none;
+    // Viber's list stays underneath; VoiceOver would otherwise read every message twice
+    // (and Viber's hidden intro cards), so it hears only the transcript while it shows.
+    if (cv.accessibilityElementsHidden != !card.view.hidden) cv.accessibilityElementsHidden = !card.view.hidden;
     ((void (*)(id, SEL, id))objc_msgSend)(card, NSSelectorFromString(@"unslopSyncWithInsets:"), [NSValue valueWithUIEdgeInsets:cv.adjustedContentInset]);
 }
 

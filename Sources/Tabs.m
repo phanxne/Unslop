@@ -600,6 +600,34 @@ static void UTabsApplyNow(void) {
     ULOG(@"tabs: applied live");
 }
 
+// VoiceOver: Viber marks the tab it selects as selected on the item itself (with a value of
+// "1") and clears it late, so the tab left last was still read as selected. The main tab
+// bar's items report the bar's real selection instead.
+static BOOL mainItem(UITabBarItem *it) {
+    UITabBarController *t = gTabBar;
+    return t && [t.tabBar.items indexOfObjectIdenticalTo:it] != NSNotFound;
+}
+
+static void hookItemSelection(void) {
+    Class c = UITabBarItem.class;
+    SEL ts = @selector(accessibilityTraits), vs = @selector(accessibilityValue);
+    UIAccessibilityTraits (*traits)(id, SEL) = (void *)class_getMethodImplementation(c, ts);
+    NSString *(*value)(id, SEL) = (void *)class_getMethodImplementation(c, vs);
+    IMP t = imp_implementationWithBlock(^UIAccessibilityTraits(UITabBarItem *it) {
+        UIAccessibilityTraits v = traits(it, ts);
+        if (!mainItem(it)) return v;
+        v &= ~UIAccessibilityTraitSelected;
+        return gTabBar.tabBar.selectedItem == it ? v | UIAccessibilityTraitSelected : v;
+    });
+    IMP v = imp_implementationWithBlock(^NSString *(UITabBarItem *it) {
+        NSString *s = value(it, vs);
+        return mainItem(it) && ([s isEqualToString:@"1"] || [s isEqualToString:@"0"]) ? nil : s;
+    });
+    const char *tt = method_getTypeEncoding(class_getInstanceMethod(c, ts)), *vt = method_getTypeEncoding(class_getInstanceMethod(c, vs));
+    if (!class_addMethod(c, ts, t, tt)) class_replaceMethod(c, ts, t, tt);
+    if (!class_addMethod(c, vs, v, vt)) class_replaceMethod(c, vs, v, vt);
+}
+
 void UInstallTabs(void) {
     static BOOL installed;   // hooking twice would make the saved originals call themselves
     if (installed) return;
@@ -609,6 +637,7 @@ void UInstallTabs(void) {
     if (!m) return;
     gOrigSet = (void *)method_getImplementation(m);
     hookTabItems();
+    hookItemSelection();
     // Remember the tab in use, by ID, for Automatic. Selections in the first seconds after
     // launch are Viber restoring its tab by position, or ours, so they are not recorded.
     SEL ss = @selector(setSelectedViewController:);

@@ -210,8 +210,10 @@ static void nativeCamera(UIView *v) {
         sym.userInteractionEnabled = NO;
         objc_setAssociatedObject(v, kSymbolKey, sym, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    for (UIView *s in v.subviews)
+    for (UIView *s in v.subviews) {
         if (s != sym && ![s isKindOfClass:UIButton.class] && s.alpha > 0) s.alpha = 0;
+        if ([s isKindOfClass:UIButton.class] && !s.accessibilityLabel.length) s.accessibilityLabel = @"Camera";   // Viber gives it none
+    }
     if (sym.superview != v) [v addSubview:sym];
     if (!CGRectEqualToRect(sym.frame, v.bounds)) sym.frame = v.bounds;
     if (v.layer.filters.count) v.layer.filters = nil;   // the accent hue shift made for the animation

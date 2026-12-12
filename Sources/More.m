@@ -140,6 +140,11 @@ static void syncCard(UIViewController *more) {
     if (!card) return;
     UWatchTable(tableOf(more), more);
     if (more.view.subviews.lastObject != card.view) [more.view bringSubviewToFront:card.view];
+    // Viber's screen stays underneath for its row taps; VoiceOver hears only the card.
+    for (UIView *v in more.view.subviews) {
+        BOOL hide = v != card.view;
+        if (v.accessibilityElementsHidden != hide) v.accessibilityElementsHidden = hide;
+    }
     UIView *buttons = ivarOf(more, "topBarButtonGroupView");
     if ([buttons isKindOfClass:UIView.class] && !buttons.hidden) buttons.hidden = YES;
     ((void (*)(id, SEL))objc_msgSend)(card, NSSelectorFromString(@"unslopSync"));

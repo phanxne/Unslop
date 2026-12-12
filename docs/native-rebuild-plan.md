@@ -184,7 +184,11 @@ off again through Settings with WebDriverAgent): bars, the field, sheets and lis
 and stay readable in light and dark. VoiceOver checked on a signed-in device (2026-12-12) through the
 accessibility tree WebDriverAgent reports: the chat header is one button with the chat name, chat
 info reads its name, switches and capitalized Info and Edit buttons, and the Settings tab's
-profile row is a button. Left: listening with VoiceOver switched on.
+profile row is a button. Then heard with VoiceOver switched on (2026-12-12, its caption panel
+read through WebDriverAgent screenshots) across Chats, a conversation, chat info and the Settings
+tab: Viber's list and Settings screen underneath were hidden from VoiceOver, the Chats camera got
+a label, the microphone a short label and hint, action rows the button trait, labels lost their
+extra pauses, and the tab bar reports only the real selection.
 
 ## For every step
 

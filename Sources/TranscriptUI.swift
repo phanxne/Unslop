@@ -588,7 +588,7 @@ private struct MessageRow: View {
     private var spoken: String {
         var p: [String] = [m.outgoing ? "You" : m.name]
         if m.forwarded { p.append("Forwarded") }
-        if !m.replyUID.isEmpty { p.append("Reply to \(m.replyName), \(m.replyText)") }
+        if !m.replyUID.isEmpty { p.append(["Reply to \(m.replyName)", m.replyText].filter { !$0.isEmpty }.joined(separator: ", ")) }
         switch m.shape {
         case .text, .other: break
         case .audio: p.append("Voice message, \(clock(m.duration))\(m.played == nil ? "" : ", Playing")")
@@ -604,7 +604,7 @@ private struct MessageRow: View {
         p.append(m.time)
         if m.edited { p.append("Edited") }
         if let s = m.status { p.append(s) }
-        return p.filter { !$0.isEmpty }.joined(separator: ", ")
+        return spokenList(p)
     }
 
     // Messages' tapback: the reactions in a small badge on the bubble's top outer corner.
@@ -1325,4 +1325,11 @@ public func UTranscriptCard(_ viber: UIViewController) -> UIViewController {
     let card = TranscriptCard()
     card.viber = viber
     return card
+}
+
+// Parts of one VoiceOver label: line breaks and edge spaces in Viber's texts would make
+// VoiceOver pause twice, and empty parts add a pause of their own.
+func spokenList(_ parts: [String?]) -> String {
+    parts.compactMap { $0?.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ","))) }
+        .filter { !$0.isEmpty }.joined(separator: ", ")
 }

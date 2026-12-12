@@ -370,6 +370,7 @@ private final class ChatInfoCard: UIViewController, UICollectionViewDelegate {
             c.text = r.title
             c.textProperties.color = r.destructive ? .systemRed : UAccentTextColor()
             cell.contentConfiguration = c
+            cell.accessibilityTraits.insert(.button)   // VoiceOver: it does something, as a button
         case .info:
             var c = UIListContentConfiguration.subtitleCell()
             c.text = r.title
@@ -380,6 +381,7 @@ private final class ChatInfoCard: UIViewController, UICollectionViewDelegate {
             c.secondaryTextProperties.color = .label
             c.textToSecondaryTextVerticalPadding = 2
             cell.contentConfiguration = c
+            cell.accessibilityTraits.remove(.button)   // a reused action cell keeps it otherwise
         case .person:
             var c = UIListContentConfiguration.subtitleCell()
             c.text = r.title
