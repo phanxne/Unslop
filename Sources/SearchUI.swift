@@ -102,6 +102,7 @@ private final class SearchCard: UIViewController, UICollectionViewDelegate {
     private var pending = false
     private var overlap: CGFloat = 0
     private var unavailableBottom: NSLayoutConstraint?
+    private var unavailableBox: UIView?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -147,7 +148,7 @@ private final class SearchCard: UIViewController, UICollectionViewDelegate {
             c.textProperties.color = .label
             c.textProperties.transform = .none
             cell.contentConfiguration = c
-            cell.accessibilityTraits.insert(.header)
+            cell.accessibilityTraits = .header   // a heading only: the list would add Button
             if let title = self.more[section] {
                 var b = UIButton.Configuration.plain()
                 b.title = title
@@ -301,15 +302,18 @@ private final class SearchCard: UIViewController, UICollectionViewDelegate {
     // The system's view in the part of the list the keyboard leaves visible.
     private func showUnavailable(_ c: UIContentUnavailableConfiguration?) {
         guard let c else {
-            collection.backgroundView = nil
+            unavailableBox?.removeFromSuperview()
+            unavailableBox = nil
             unavailableBottom = nil
             return
         }
-        if let shown = collection.backgroundView?.subviews.first as? UIContentUnavailableView {
+        if let shown = unavailableBox?.subviews.first as? UIContentUnavailableView {
             shown.configuration = c
             return
         }
+        // Over the list rather than its background view, so swiping with VoiceOver reaches it.
         let box = UIView()
+        box.translatesAutoresizingMaskIntoConstraints = false
         let v = UIContentUnavailableView(configuration: c)
         v.translatesAutoresizingMaskIntoConstraints = false
         box.addSubview(v)
@@ -321,7 +325,14 @@ private final class SearchCard: UIViewController, UICollectionViewDelegate {
             bottom,
         ])
         unavailableBottom = bottom
-        collection.backgroundView = box
+        view.insertSubview(box, aboveSubview: collection)
+        NSLayoutConstraint.activate([
+            box.topAnchor.constraint(equalTo: collection.topAnchor),
+            box.bottomAnchor.constraint(equalTo: collection.bottomAnchor),
+            box.leadingAnchor.constraint(equalTo: collection.leadingAnchor),
+            box.trailingAnchor.constraint(equalTo: collection.trailingAnchor),
+        ])
+        unavailableBox = box
     }
 
     private func pickUpAvatars() {
@@ -469,7 +480,7 @@ private final class SuggestCard: UIViewController, UICollectionViewDelegate {
             c.textProperties.color = .label
             c.textProperties.transform = .none
             cell.contentConfiguration = c
-            cell.accessibilityTraits.insert(.header)
+            cell.accessibilityTraits = .header   // a heading only: the list would add Button
             if let title = g["action"] as? String, let s = g["section"] as? Int, let r = g["row"] as? Int {
                 var b = UIButton.Configuration.plain()
                 b.title = title.capitalized(with: .current)

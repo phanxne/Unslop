@@ -206,8 +206,12 @@ Viber colors, and its no-content view for loading and empty. The suggestions scr
 collection of recent chats and the recent searches, read the same way. `SearchUI.swift` draws
 both over Viber's screens, which keep searching; taps go to Viber's row or the recent chat's
 item, scope changes to Viber's tab strip, Clear to Viber's button. `-unslop.devscript`
-`search:` steps switch scopes, log counts and tap rows of the new lists. Left: hearing
-VoiceOver, the largest text sizes, loading more results.
+`search:` steps switch scopes, log counts and tap rows of the new lists; `find:` opens the
+search tab with a query. The largest text sizes are checked.
+
+*VoiceOver (2026-12-13):* heard on a signed-in device. Fixed: the No Results text was skipped
+by swiping (it sat in the list's background view), and the suggestions headings said Button
+(not heard again after the fix). Still open: more results loading as the list scrolls.
 
 ## For every step
 

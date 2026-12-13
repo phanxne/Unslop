@@ -135,6 +135,23 @@ static void run(NSArray<NSString *> *steps, NSUInteger i) {
                 if ([t.delegate respondsToSelector:@selector(tabBarController:didSelectViewController:)]) [t.delegate tabBarController:t didSelectViewController:target];
             }
         }
+    } else if ([op isEqual:@"find"]) {   // opens the search tab and types arg into its field; empty arg shows suggestions
+        UITabBarController *t = tabs(keyWindow().rootViewController);
+        UIViewController *host = nil;
+        if (@available(iOS 18, *)) {
+            for (UITab *tab in t.tabs) if ([tab isKindOfClass:UISearchTab.class]) { t.selectedTab = tab; host = tab.viewController; }
+        }
+        if ([host isKindOfClass:UINavigationController.class]) host = ((UINavigationController *)host).topViewController;
+        UISearchController *sc = host.navigationItem.searchController;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            sc.active = YES;
+            [sc.searchBar becomeFirstResponder];
+            sc.searchBar.text = arg;
+            id<UISearchBarDelegate> d = sc.searchBar.delegate;
+            if ([d respondsToSelector:@selector(searchBar:textDidChange:)]) [d searchBar:sc.searchBar textDidChange:arg];
+            [sc.searchResultsUpdater updateSearchResultsForSearchController:sc];
+        });
+        UDevLog([NSString stringWithFormat:@"devscript: find host=%@ sc=%@ chars=%lu", NSStringFromClass(host.class), sc ? @"yes" : @"no", (unsigned long)arg.length]);
     } else if ([op isEqual:@"snap"]) snap(arg);
     else if ([op isEqual:@"calls"]) UCallsDev(arg);
     else if ([op isEqual:@"more"]) UMoreDev(arg);
