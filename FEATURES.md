@@ -128,4 +128,4 @@ Kept on this phone only (`Library/Application Support/Unslop/History.plist`, inc
 | Siri stub | Works | Stops the "Add to Siri" long-press crash in re-signed builds. |
 | Pinned signing (`make install`) | Works | Keeps the keychain group stable between builds so the login survives updates. |
 | Touch lock (development) | Works | Ignores the real touchscreen inside Viber while UI automation drives it, for phones with ghost touches. Off unless a fresh `Library/unslop-touchlock` heartbeat file (expires after 10 minutes) or the `-unslop.touchblock` launch argument names the touchscreen's sender ID. |
-| Companion mode | Broken | Launch argument `-unslop.companion YES` only, never stored. Linking needs a live camera QR scan, so it cannot pair. |
+| Companion mode | Broken | Launch argument `-unslop.companion YES` only, never stored. Linking needs a live camera QR scan, so it cannot pair. Testing waits for a second iPhone. |
