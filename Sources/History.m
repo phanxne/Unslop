@@ -197,14 +197,16 @@ static BOOL takePending(unsigned long long token) {
     }
 }
 
-// Viber 29.6.0, ViberMessaging: the incoming delete handler applies a delete in one
-// function that first looks the message up with
+// Viber 28.6.2 (adapted build), ViberMessaging: the incoming delete/update handler
+// applies a delete in one function that first looks the message up with
 // -[MessagesCoreStorageImpl syncMessageWithUIntToken:inContext:] and returns without
 // touching anything when the lookup finds nothing. The same lookup is used in many
 // other places, so only the call at this one site is answered with "not found".
 // The instruction is checked before use: any other build leaves the feature off.
-static const uintptr_t kApplyCall = 0xa4638;     // bl objc_msgSend$syncMessageWithUIntToken:inContext:
-static const uint32_t kApplyInsn = 0x94056f62;
+// Site identified in 28.6.2 by its syncMessageWithUIntToken:inContext: call in the
+// function that also applies setBeingDeleted: (BL at __TEXT+0xaea44).
+static const uintptr_t kApplyCall = 0xaea44;     // bl objc_msgSend$syncMessageWithUIntToken:inContext:
+static const uint32_t kApplyInsn = 0x9404cccf;
 
 static uintptr_t findApplySite(void) {
     for (uint32_t i = 0; i < _dyld_image_count(); i++) {
