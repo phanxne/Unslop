@@ -19,6 +19,32 @@ private struct Hit {
     var key: String { name + "|" + detail }
 }
 
+// A section header is read as a heading, and its button on its own. The heading is an element of
+// its own here: the list adds Button to any of the header's views.
+private final class HeadingElement: UIAccessibilityElement {
+    weak var view: UIView?
+    override var accessibilityFrame: CGRect {
+        get { view.map { UIAccessibility.convertToScreenCoordinates($0.bounds, in: $0) } ?? .zero }
+        set {}
+    }
+}
+
+@MainActor private func headingAccessibility(_ cell: UICollectionViewListCell, _ title: String?, _ button: UIButton?) {
+    guard let button else {
+        cell.accessibilityElements = nil
+        cell.isAccessibilityElement = true   // a reused header may have had its button
+        cell.accessibilityLabel = title
+        cell.accessibilityTraits = .header
+        return
+    }
+    let heading = HeadingElement(accessibilityContainer: cell)
+    heading.view = cell.contentView
+    heading.accessibilityLabel = title
+    heading.accessibilityTraits = .header
+    cell.isAccessibilityElement = false
+    cell.accessibilityElements = [heading, button]
+}
+
 private struct HitRow: View {
     let hit: Hit
     @Environment(\.dynamicTypeSize) private var size
@@ -148,7 +174,6 @@ private final class SearchCard: UIViewController, UICollectionViewDelegate {
             c.textProperties.color = .label
             c.textProperties.transform = .none
             cell.contentConfiguration = c
-            cell.accessibilityTraits = .header   // a heading only: the list would add Button
             if let title = self.more[section] {
                 var b = UIButton.Configuration.plain()
                 b.title = title
@@ -160,8 +185,10 @@ private final class SearchCard: UIViewController, UICollectionViewDelegate {
                     self?.soon()
                 })
                 cell.accessories = [.customView(configuration: .init(customView: button, placement: .trailing(), reservedLayoutWidth: .actual))]
+                headingAccessibility(cell, c.text, button)
             } else {
                 cell.accessories = []
+                headingAccessibility(cell, c.text, nil)
             }
         }
         source = UICollectionViewDiffableDataSource(collectionView: collection) { cv, ip, id in
@@ -480,7 +507,6 @@ private final class SuggestCard: UIViewController, UICollectionViewDelegate {
             c.textProperties.color = .label
             c.textProperties.transform = .none
             cell.contentConfiguration = c
-            cell.accessibilityTraits = .header   // a heading only: the list would add Button
             if let title = g["action"] as? String, let s = g["section"] as? Int, let r = g["row"] as? Int {
                 var b = UIButton.Configuration.plain()
                 b.title = title.capitalized(with: .current)
@@ -492,8 +518,10 @@ private final class SuggestCard: UIViewController, UICollectionViewDelegate {
                     self?.soon()
                 })
                 cell.accessories = [.customView(configuration: .init(customView: button, placement: .trailing(), reservedLayoutWidth: .actual))]
+                headingAccessibility(cell, c.text, button)
             } else {
                 cell.accessories = []
+                headingAccessibility(cell, c.text, nil)
             }
         }
         source = UICollectionViewDiffableDataSource(collectionView: collection) { cv, ip, id in

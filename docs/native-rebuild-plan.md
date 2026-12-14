@@ -211,7 +211,7 @@ search tab with a query. The largest text sizes are checked.
 
 *VoiceOver (2026-12-13):* heard on a signed-in device. Fixed: the No Results text was skipped
 by swiping (it sat in the list's background view), and the suggestions headings said Button
-(not heard again after the fix). Still open: more results loading as the list scrolls.
+(both heard again after the fix, on 2026-12-14). Still open: more results loading as the list scrolls.
 
 ## For every step
 
