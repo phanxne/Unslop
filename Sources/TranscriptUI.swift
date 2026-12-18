@@ -63,6 +63,13 @@ private struct Message: Hashable {
     var poll: [PollOption] = []
     var pollVotes = 0
     var pollQuiz = false
+    // Under a bot's reply.
+    var canTranslate = false
+    var translated = ""
+    var hasRating = false
+    var consentButton = ""
+    var consentLegal = ""
+    var consentLoading = false
     // Worked out here.
     var dayHeader: String? = nil
     var lastOfRun = true
@@ -97,6 +104,8 @@ private extension Message {
                        mine: (o["mine"] as? NSNumber)?.boolValue ?? false, correct: (o["correct"] as? NSNumber)?.boolValue ?? false)
         }
         pollVotes = i("pollVotes"); pollQuiz = b("pollQuiz")
+        canTranslate = b("translate"); translated = withEmoji(s("translated")); hasRating = b("rating")
+        consentButton = s("consentButton"); consentLegal = s("consentLegal").replacingOccurrences(of: "</?u>", with: "", options: .regularExpression); consentLoading = b("consentLoading")
     }
 
     var shape: Kind {
@@ -510,6 +519,7 @@ private struct MessageRow: View {
     var pictures: [String: UIImage] = [:]   // the row's pictures that are in, by file
     var awaited: Set<String> = []           // still coming: a sticker's or a link card's place is kept
     var onQuote: (String) -> Void = { _ in }
+    var onFooter: (Int) -> Void = { _ in }
     var onFrame: (CGRect) -> Void = { _ in }
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .largeTitle) private var emojiSize: CGFloat = 48
@@ -531,6 +541,7 @@ private struct MessageRow: View {
                 centered
             default:
                 message
+                if !m.consentButton.isEmpty { consent } else if m.canTranslate || m.hasRating { footer }
             }
         }
         .padding(.horizontal, 12)
@@ -569,6 +580,9 @@ private struct MessageRow: View {
                 if !m.outgoing { Spacer(minLength: 60) }
             }
             .padding(.top, m.reactions.isEmpty ? 0 : 14)
+            if !m.translated.isEmpty {
+                Text(m.translated).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 12)
+            }
             if m.edited {
                 Text("Edited").font(.caption2).foregroundStyle(.secondary).padding(.horizontal, 12)
             }
@@ -582,6 +596,48 @@ private struct MessageRow: View {
         .accessibilityActions {
             if !m.replyUID.isEmpty { Button("Show Original Message") { onQuote(m.replyUID) } }
         }
+    }
+
+    // Viber's question before it translates: what is sent, and a button to go on.
+    private var consent: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button { onFooter(3) } label: {
+                Group {
+                    if m.consentLoading { ProgressView() } else { Text(m.consentButton) }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .disabled(m.consentLoading)
+            if !m.consentLegal.isEmpty {
+                Text(m.consentLegal).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(12)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(.top, 4)
+    }
+
+    // A bot reply's Translate button and thumbs, which press Viber's own.
+    private var footer: some View {
+        HStack(spacing: 8) {
+            if m.canTranslate {
+                Button { onFooter(0) } label: { Label("Translate", systemImage: "translate") }
+            }
+            if m.hasRating {
+                Button { onFooter(1) } label: { Image(systemName: "hand.thumbsup") }
+                    .accessibilityLabel("Good Response")
+                Button { onFooter(2) } label: { Image(systemName: "hand.thumbsdown") }
+                    .accessibilityLabel("Bad Response")
+            }
+        }
+        .font(.footnote)
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .tint(.secondary)
+        .padding(.top, 4)
+        .frame(maxWidth: .infinity, alignment: m.outgoing ? .trailing : .leading)
     }
 
     // Everything VoiceOver says for one message, in reading order.
@@ -601,6 +657,7 @@ private struct MessageRow: View {
         if m.reactionCount > 0 {
             p.append("Reactions: \(m.reactions.joined(separator: " "))\(m.reactionCount > 1 ? ", \(m.reactionCount)" : "")")
         }
+        if !m.translated.isEmpty { p.append("Translation, \(m.translated)") }
         p.append(m.time)
         if m.edited { p.append("Edited") }
         if let s = m.status { p.append(s) }
@@ -886,6 +943,11 @@ private final class TranscriptCard: UIViewController, UICollectionViewDelegate {
             cell.contentConfiguration = UIHostingConfiguration {
                 MessageRow(m: m, pictures: pictures, awaited: awaited,
                            onQuote: { [weak self] uid in self?.show(uid) },
+                           onFooter: { [weak self] which in
+                               guard let self, let viber = self.viber else { return }
+                               UTranscriptFooterTap(viber, m.section, m.item, m.id, which)
+                               self.settleViber()
+                           },
                            onFrame: { [weak self] r in self?.bubbles[id] = r })
             }.margins(.all, 0).minSize(height: 0)   // list rows default to 44 pt, which pads one-line bubbles
             cell.backgroundConfiguration = .clear()

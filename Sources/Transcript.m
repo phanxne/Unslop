@@ -209,6 +209,46 @@ void UTranscriptDev(NSString *cmd) {
         UDevLog([@"conv dev: " stringByAppendingString:cardDev(chat, cmd) ?: @"no card"]);
         return;
     }
+    if ([cmd isEqual:@"translate"]) {   // presses the last bot reply's Translate, then says what its consent model is
+        UIViewController *chat = devChat(mvs);
+        NSArray *rows = UTranscriptRows(chat);
+        NSDictionary *r = nil;
+        for (NSDictionary *x in rows) if ([x[@"translate"] boolValue]) r = x;
+        if (r) UTranscriptFooterTap(chat, [r[@"section"] integerValue], [r[@"item"] integerValue], r[@"uid"], 0);
+        Class sb = NSClassFromString(@"ViberChatUI.TranslateSparkleButton");
+    NSMutableArray *ch = [NSMutableArray array];
+    for (Class c = sb; c; c = class_getSuperclass(c)) [ch addObject:NSStringFromClass(c)];
+    UDevLog([NSString stringWithFormat:@"conv dev: sparkle chain %@", [ch componentsJoinedByString:@">"]]);
+    UDevLog([NSString stringWithFormat:@"conv dev: translate pressed=%d", r != nil]);
+        return;
+    }
+    if ([cmd isEqual:@"consent"]) {
+        UIViewController *chat = devChat(mvs);
+        for (NSDictionary *x in UTranscriptRows(chat)) {
+            id d = UTranscriptMVD(chat, [x[@"section"] integerValue], [x[@"item"] integerValue]);
+            id m = get(d, @"translateConsentInChatFooterViewModel");
+            if (!m) continue;
+            NSMutableArray *o = [NSMutableArray array];
+            for (Class c = [m class]; c && c != NSObject.class; c = class_getSuperclass(c)) {
+                unsigned n = 0; objc_property_t *pl = class_copyPropertyList(c, &n);
+                for (unsigned i = 0; i < n; i++) [o addObject:[NSString stringWithUTF8String:property_getName(pl[i])]];
+                free(pl);
+            }
+            UDevLog([NSString stringWithFormat:@"conv dev: consent %@ props %@", [m class], [o componentsJoinedByString:@" "]]);
+        }
+        return;
+    }
+    if ([cmd isEqual:@"footers"]) {
+        for (UIView *mv in mvs) {
+            NSMutableArray *st = [NSMutableArray arrayWithObject:mv];
+            while (st.count) {
+                UIView *v = st.firstObject; [st removeObjectAtIndex:0];
+                if ([NSStringFromClass(v.class) containsString:@"CombinedFooter"]) { UDevTree(v, @"footer"); continue; }
+                [st addObjectsFromArray:v.subviews];
+            }
+        }
+        return;
+    }
     if ([cmd isEqual:@"views"]) {
         NSMutableArray *o = [NSMutableArray array];
         for (UIView *mv in mvs) {
@@ -477,6 +517,17 @@ static void addExtras(NSMutableDictionary *r, id d) {
         r[@"reactionCount"] = @(total);
         r[@"reactionMine"] = @([get(rv, @"hasActiveReaction") boolValue]);
     }
+    // Under a bot's reply: Viber's Translate button and its thumbs up / down.
+    if ([get(d, @"shouldShowTranslateBubbleButton") boolValue]) r[@"translate"] = @YES;
+    if ([str(get(d, @"translatedText")) length]) r[@"translated"] = str(get(d, @"translatedText"));
+    if (get(d, @"messageRatingFooterViewModel")) r[@"rating"] = @YES;
+    // After Translate is pressed: Viber asks first, with a legal note and a button.
+    id cm = get(d, @"translateConsentInChatFooterViewModel");
+    if (cm) {
+        r[@"consentButton"] = str(get(cm, @"buttonTitle")) ?: @"";
+        r[@"consentLegal"] = str(get(cm, @"legalText")) ?: @"";
+        r[@"consentLoading"] = @([get(cm, @"isLoading") boolValue]);
+    }
     id u = get(d, @"urlMessageViewData");
     if (u && [get(u, @"shouldShowTitle") boolValue]) {
         r[@"linkTitle"] = str(get(u, @"title")) ?: @"";
@@ -648,6 +699,66 @@ void UTranscriptSelect(UIViewController *chat, NSInteger section, NSInteger item
     id button = play ? object_getIvar(mv, play) : nil;
     if ([button isKindOfClass:UIView.class]) p = [button convertPoint:CGPointMake(CGRectGetMidX([button bounds]), CGRectGetMidY([button bounds])) toView:mv];
     @try { ((void (*)(id, SEL, CGPoint))objc_msgSend)(mv, tap, p); } @catch (id e) {}
+}
+
+// Presses a control under a bot's reply in Viber's own message view: 0 Translate, 1 thumbs
+// up, 2 thumbs down.
+void UTranscriptFooterTap(UIViewController *chat, NSInteger section, NSInteger item, NSString *uid, NSInteger which) {
+    NSIndexPath *ip = nil;
+    UIView *mv = messageViewFor(chat, section, item, uid, &ip);
+    NSString *holder = which == 0 ? @"TranslateBubbleAccessoryView" : which == 3 ? @"CombinedFooterView" : @"MessageRatingFooterView";
+    NSMutableArray *st = mv ? [NSMutableArray arrayWithObject:mv] : [NSMutableArray array], *controls = [NSMutableArray array];
+    BOOL inside = NO;
+    while (st.count) {
+        UIView *v = st.firstObject; [st removeObjectAtIndex:0];
+        if (!inside && [NSStringFromClass(v.class) containsString:holder]) { inside = YES; [st setArray:v.subviews]; continue; }
+        if (which == 3 && [NSStringFromClass(v.class) containsString:@"RatingFooter"]) continue;
+        if (inside && [v isKindOfClass:UIControl.class]) [controls addObject:v];
+        [st addObjectsFromArray:v.subviews];
+    }
+    [controls sortUsingComparator:^NSComparisonResult(UIView *a, UIView *b) {
+        return [@([a convertPoint:CGPointZero toView:nil].x) compare:@([b convertPoint:CGPointZero toView:nil].x)];
+    }];
+    NSUInteger k = which == 2 ? 1 : 0;
+    if (which == 3 && mv) {   // the consent's button is SwiftUI: find it in the accessibility tree and activate it
+        NSString *title = str(get([mv valueForKey:@"data"], @"translateConsentInChatFooterViewModel") ? get(get([mv valueForKey:@"data"], @"translateConsentInChatFooterViewModel"), @"buttonTitle") : nil);
+        __block BOOL done = NO;
+        __block void (^walk)(id, int);
+        walk = ^(id o, int depth) {
+            if (done || !o || depth > 12) return;
+            if ([o respondsToSelector:@selector(accessibilityLabel)] && title.length && [[o accessibilityLabel] isEqual:title] && [o accessibilityActivate]) { done = YES; return; }
+            NSArray *kids = nil;
+            if ([o isKindOfClass:UIView.class] && [(UIView *)o accessibilityElementCount] != NSNotFound) {
+                NSMutableArray *a = [NSMutableArray array];
+                for (NSInteger i = 0, n = [o accessibilityElementCount]; i < n; i++) { id e = [o accessibilityElementAtIndex:i]; if (e) [a addObject:e]; }
+                kids = a;
+            }
+            if (!kids.count && [o respondsToSelector:@selector(accessibilityElements)]) kids = [o accessibilityElements];
+            for (id e in kids) walk(e, depth + 1);
+            if (!done && [o isKindOfClass:UIView.class]) for (UIView *v in [o subviews]) walk(v, depth + 1);
+        };
+        walk(mv, 0);
+        walk = nil;
+        if (!done) ULOG(@"transcript: consent button not found");
+        return;
+    }
+    if (which == 3 && inside && controls.count) {   // the consent's button: the first control in the footer
+        [(UIControl *)controls[0] sendActionsForControlEvents:UIControlEventTouchUpInside];
+        return;
+    }
+    if (inside && k < controls.count) {
+        UIControl *c = controls[k];
+        // Viber's Translate button answers to an accessibility activation; the thumbs are plain buttons.
+        // The message view's own tap handler gets Translate presses, as a touch on the button.
+        SEL tap = NSSelectorFromString(@"handleTapAtPoint:");
+        if (which == 0 && [mv respondsToSelector:tap]) {
+            CGPoint p = [c convertPoint:CGPointMake(CGRectGetMidX(c.bounds), CGRectGetMidY(c.bounds)) toView:mv];
+            @try { ((void (*)(id, SEL, CGPoint))objc_msgSend)(mv, tap, p); } @catch (id e) {}
+            return;
+        }
+        [c sendActionsForControlEvents:UIControlEventTouchUpInside];
+    }
+    else ULOG(@"transcript: no footer control");
 }
 
 // Viber's message menu: the context menu its list offers for the message's cell, asked

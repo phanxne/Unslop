@@ -92,6 +92,7 @@ void UInstallTranscript(void);                 // Native Conversation: SwiftUI t
 NSArray<NSDictionary *> *UTranscriptRows(UIViewController *chat);
 // Both check that the message at section/item is still the one with uid, and act on nothing otherwise.
 void UTranscriptSelect(UIViewController *chat, NSInteger section, NSInteger item, NSString *uid, CGFloat fy);   // fy: 0 top of the bubble, 1 bottom
+void UTranscriptFooterTap(UIViewController *chat, NSInteger section, NSInteger item, NSString *uid, NSInteger which);   // 0 Translate, 1 thumbs up, 2 down
 void UTranscriptViberToEnd(UIViewController *chat);
 NSDictionary *UTranscriptViberPosition(UIViewController *chat);   // Viber's list: top visible message, atEnd
 UIScrollView *UTranscriptViberList(UIViewController *chat);
